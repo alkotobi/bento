@@ -380,6 +380,13 @@ button {
 .record-browser table { width: 100%; border-collapse: collapse; }
 .record-browser th,
 .record-browser td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; }
+.record-actions { display: flex; gap: 8px; }
+.record-actions button { padding: 6px 10px; }
+.record-fields { display: grid; gap: 12px; margin: 12px 0; }
+.record-fields input { width: 100%; }
+.batch-bar { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+.batch-bar label { display: flex; align-items: center; gap: 6px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 @media (max-width: 560px) {
   .shell { padding: 24px 12px; }

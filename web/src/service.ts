@@ -91,6 +91,24 @@ export interface DatabaseResultSet {
   Records: DatabaseRecord[]
 }
 
+export interface DatabaseTxOp {
+  kind: 'insert' | 'update' | 'delete'
+  table: string
+  fields?: DatabaseField[]
+  key?: DatabaseField[]
+  changes?: DatabaseField[]
+}
+
+export interface DatabaseTxOpResult {
+  kind: string
+  record?: DatabaseRecord
+  affected: number
+}
+
+export interface DatabaseTxResult {
+  results: DatabaseTxOpResult[]
+}
+
 export class ProjectService {
   private sequence = 0
   private readonly transport: Transport
@@ -130,8 +148,8 @@ export class ProjectService {
     }
   }
 
-  async connectDatabase(dsn: string, mode = 'managed'): Promise<unknown> {
-    const response = await this.call('database.connect', { dsn, mode })
+  async connectDatabase(dsn: string, mode = 'managed', engine = 'sqlite'): Promise<unknown> {
+    const response = await this.call('database.connect', { dsn, mode, engine })
     if (!response.ok) {
       throw new Error(response.error ?? 'Unable to connect to database')
     }
@@ -152,6 +170,38 @@ export class ProjectService {
       throw new Error(response.error ?? 'Unable to list database records')
     }
     return response.result as DatabaseResultSet
+  }
+
+  async insertDatabaseRecord(table: string, fields: DatabaseField[]): Promise<DatabaseRecord> {
+    const response = await this.call('database.records.insert', { table, fields })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to insert database record')
+    }
+    return response.result as DatabaseRecord
+  }
+
+  async updateDatabaseRecord(table: string, key: DatabaseField[], changes: DatabaseField[]): Promise<number> {
+    const response = await this.call('database.records.update', { table, key, changes })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to update database record')
+    }
+    return response.result as number
+  }
+
+  async deleteDatabaseRecord(table: string, key: DatabaseField[]): Promise<number> {
+    const response = await this.call('database.records.delete', { table, key })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to delete database record')
+    }
+    return response.result as number
+  }
+
+  async runTransaction(ops: DatabaseTxOp[]): Promise<DatabaseTxResult> {
+    const response = await this.call('database.transaction', { ops })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to commit database transaction')
+    }
+    return response.result as DatabaseTxResult
   }
 
   private async call(method: string, params?: unknown): Promise<Response> {

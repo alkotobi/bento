@@ -1,0 +1,375 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import {
+  ProjectService,
+  type DatabaseColumn,
+  type DatabaseField,
+  type DatabaseRecord,
+  type DatabaseResultSet,
+  type DatabaseTable,
+  type DatabaseTxOp,
+} from '../service'
+
+const props = defineProps<{ service: ProjectService }>()
+
+const error = ref('')
+const dsn = ref(':memory:')
+const engine = ref('sqlite')
+const tables = ref<DatabaseTable[]>([])
+const result = ref<DatabaseResultSet | null>(null)
+const selectedTable = ref('')
+const newValues = ref<Record<string, string>>({})
+const editingRow = ref<number | null>(null)
+const editValues = ref<Record<string, string>>({})
+const batchMode = ref(false)
+const pending = ref<DatabaseTxOp[]>([])
+
+const columns = computed(() => result.value?.Columns ?? [])
+const primaryKeyNames = computed(() => new Set(columns.value.filter((column) => column.PrimaryKey).map((column) => column.Name)))
+const canEdit = computed(() => primaryKeyNames.value.size > 0)
+const pendingCount = computed(() => pending.value.length)
+
+function message(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback
+}
+
+function resetRecordState() {
+  newValues.value = {}
+  editingRow.value = null
+  editValues.value = {}
+  pending.value = []
+}
+
+async function connect() {
+  error.value = ''
+  try {
+    await props.service.connectDatabase(dsn.value, 'managed', engine.value)
+    await refreshSchema()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to connect to database')
+  }
+}
+
+async function refreshSchema() {
+  const schema = await props.service.databaseSchema()
+  tables.value = schema.Tables ?? []
+  result.value = null
+  selectedTable.value = ''
+  resetRecordState()
+}
+
+async function browse(table: DatabaseTable) {
+  error.value = ''
+  try {
+    selectedTable.value = table.Name
+    resetRecordState()
+    await loadRecords()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to list database records')
+  }
+}
+
+async function loadRecords() {
+  result.value = await props.service.listDatabaseRecords(selectedTable.value)
+}
+
+function fieldValue(record: DatabaseRecord, name: string): unknown {
+  return record.Fields.find((field) => field.Name === name)?.Value ?? null
+}
+
+function stringValue(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+function typedValue(column: DatabaseColumn, raw: string): unknown {
+  const value = raw.trim()
+  const type = column.Type.toUpperCase()
+  if (value === '') {
+    return column.Nullable ? null : ''
+  }
+  if (type.includes('INT')) {
+    const number = Number(value)
+    if (Number.isInteger(number)) {
+      return number
+    }
+  }
+  if (/(REAL|FLOA|DOUB|NUM|DEC)/.test(type)) {
+    const number = Number(value)
+    if (Number.isFinite(number)) {
+      return number
+    }
+  }
+  if (type.includes('BOOL')) {
+    return value === '1' || value.toLowerCase() === 'true'
+  }
+  return raw
+}
+
+function insertFields(): DatabaseField[] {
+  return columns.value.flatMap((column) => {
+    const raw = newValues.value[column.Name] ?? ''
+    if (raw === '' && (column.PrimaryKey || column.Nullable)) {
+      return []
+    }
+    return [{ Name: column.Name, Value: typedValue(column, raw) }]
+  })
+}
+
+function changeFields(): DatabaseField[] {
+  return columns.value.flatMap((column) => {
+    if (primaryKeyNames.value.has(column.Name)) {
+      return []
+    }
+    return [{ Name: column.Name, Value: typedValue(column, editValues.value[column.Name] ?? '') }]
+  })
+}
+
+function recordKey(record: DatabaseRecord): DatabaseField[] {
+  return record.Fields.filter((field) => primaryKeyNames.value.has(field.Name))
+}
+
+function startEdit(index: number, record: DatabaseRecord) {
+  editingRow.value = index
+  const values: Record<string, string> = {}
+  for (const column of columns.value) {
+    values[column.Name] = stringValue(fieldValue(record, column.Name))
+  }
+  editValues.value = values
+}
+
+function cancelEdit() {
+  editingRow.value = null
+  editValues.value = {}
+}
+
+async function addRecord() {
+  error.value = ''
+  try {
+    const fields = insertFields()
+    if (fields.length === 0) {
+      throw new Error('Enter a value for at least one column')
+    }
+    if (batchMode.value) {
+      pending.value = [...pending.value, { kind: 'insert', table: selectedTable.value, fields }]
+      newValues.value = {}
+      return
+    }
+    await props.service.insertDatabaseRecord(selectedTable.value, fields)
+    newValues.value = {}
+    await loadRecords()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to insert database record')
+  }
+}
+
+async function saveEdit(record: DatabaseRecord) {
+  error.value = ''
+  try {
+    const changes = changeFields()
+    if (batchMode.value) {
+      pending.value = [...pending.value, {
+        kind: 'update',
+        table: selectedTable.value,
+        key: recordKey(record),
+        changes,
+      }]
+      cancelEdit()
+      return
+    }
+    await props.service.updateDatabaseRecord(selectedTable.value, recordKey(record), changes)
+    cancelEdit()
+    await loadRecords()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to update database record')
+  }
+}
+
+async function deleteRecord(record: DatabaseRecord) {
+  error.value = ''
+  try {
+    if (batchMode.value) {
+      pending.value = [...pending.value, {
+        kind: 'delete',
+        table: selectedTable.value,
+        key: recordKey(record),
+      }]
+      cancelEdit()
+      return
+    }
+    await props.service.deleteDatabaseRecord(selectedTable.value, recordKey(record))
+    cancelEdit()
+    await loadRecords()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to delete database record')
+  }
+}
+
+async function commitBatch() {
+  error.value = ''
+  if (pending.value.length === 0) {
+    return
+  }
+  try {
+    await props.service.runTransaction(pending.value)
+    pending.value = []
+    cancelEdit()
+    await loadRecords()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to commit transaction')
+  }
+}
+
+function discardBatch() {
+  pending.value = []
+}
+</script>
+
+<template>
+  <section class="database-browser" data-control="database-browser">
+    <h2>Database</h2>
+    <form data-control="database-connect" @submit.prevent="connect">
+      <label for="database-engine">Engine</label>
+      <div class="create-row">
+        <input
+          id="database-engine"
+          data-control="database-engine"
+          v-model="engine"
+          name="database-engine"
+          autocomplete="off"
+        />
+      </div>
+      <label for="database-dsn">DSN</label>
+      <div class="create-row">
+        <input
+          id="database-dsn"
+          data-control="database-dsn"
+          v-model="dsn"
+          name="database-dsn"
+          autocomplete="off"
+        />
+        <button type="submit">Connect</button>
+      </div>
+    </form>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <div v-if="tables.length > 0" class="table-browser">
+      <div class="table-list" data-control="database-table-list">
+        <button
+          v-for="table in tables"
+          :key="table.Name"
+          :data-control="`database-table-${table.Name}`"
+          type="button"
+          @click="browse(table)"
+        >
+          {{ table.Name }}
+        </button>
+      </div>
+
+      <div v-if="selectedTable && result" class="record-browser">
+        <h3>{{ selectedTable }}</h3>
+        <div class="batch-bar">
+          <label>
+            <input type="checkbox" data-control="database-batch-toggle" v-model="batchMode" />
+            Batch edits
+          </label>
+          <span v-if="pendingCount > 0" data-control="database-pending-count">{{ pendingCount }} pending</span>
+          <button
+            type="button"
+            data-control="database-batch-commit"
+            :disabled="pendingCount === 0"
+            @click="commitBatch"
+          >
+            Commit
+          </button>
+          <button
+            type="button"
+            data-control="database-batch-discard"
+            :disabled="pendingCount === 0"
+            @click="discardBatch"
+          >
+            Discard
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th v-for="column in result.Columns" :key="column.Name">
+                {{ column.Name }}
+              </th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(record, rowIndex) in result.Records" :key="rowIndex">
+              <template v-if="editingRow === rowIndex">
+                <td v-for="field in record.Fields" :key="field.Name">
+                  <input
+                    :data-control="`database-edit-${field.Name}`"
+                    v-model="editValues[field.Name]"
+                  />
+                </td>
+                <td class="record-actions">
+                  <button
+                    :data-control="`database-record-save-${rowIndex}`"
+                    type="button"
+                    @click="saveEdit(record)"
+                  >
+                    Save
+                  </button>
+                  <button
+                    :data-control="`database-record-cancel-${rowIndex}`"
+                    type="button"
+                    @click="cancelEdit"
+                  >
+                    Cancel
+                  </button>
+                </td>
+              </template>
+              <template v-else>
+                <td v-for="field in record.Fields" :key="field.Name">
+                  {{ field.Value === null ? 'NULL' : String(field.Value) }}
+                </td>
+                <td class="record-actions">
+                  <button
+                    :data-control="`database-record-edit-${rowIndex}`"
+                    type="button"
+                    :disabled="!canEdit"
+                    @click="startEdit(rowIndex, record)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    :data-control="`database-record-delete-${rowIndex}`"
+                    type="button"
+                    :disabled="!canEdit"
+                    @click="deleteRecord(record)"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+
+        <form data-control="database-record-add" @submit.prevent="addRecord">
+          <h4>Add record</h4>
+          <div class="record-fields">
+            <label v-for="column in result.Columns" :key="column.Name">
+              {{ column.Name }}
+              <input
+                :data-control="`database-new-${column.Name}`"
+                v-model="newValues[column.Name]"
+              />
+            </label>
+          </div>
+          <button type="submit">Add record</button>
+        </form>
+      </div>
+    </div>
+    <p v-else-if="tables.length === 0" class="empty">
+      Connect to a SQLite database to browse its tables.
+    </p>
+  </section>
+</template>

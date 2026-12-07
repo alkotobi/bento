@@ -89,6 +89,168 @@ describe('project shell', () => {
     expect(calls).toContain('database.records.list')
   })
 
+  it('creates, edits, and deletes database records through the typed transport', async () => {
+    const calls: string[] = []
+    const columns = [
+      { Name: 'id', Type: 'INTEGER', Nullable: false, PrimaryKey: true, Ordinal: 0 },
+      { Name: 'name', Type: 'TEXT', Nullable: false, PrimaryKey: false, Ordinal: 1 },
+    ]
+    let records: { Fields: { Name: string, Value: unknown }[] }[] = [{ Fields: [{ Name: 'id', Value: 1 }, { Name: 'name', Value: 'Ada' }] }]
+    const transport: Transport = {
+      async call(req) {
+        calls.push(req.method)
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'database.connect') {
+          return { version: 1, id: req.id, ok: true, result: { engine: 'sqlite' } }
+        }
+        if (req.method === 'database.schema') {
+          return { version: 1, id: req.id, ok: true, result: { Tables: [{ Name: 'people', Columns: columns }] } }
+        }
+        if (req.method === 'database.records.list') {
+          return { version: 1, id: req.id, ok: true, result: { Columns: columns, Records: records } }
+        }
+        if (req.method === 'database.records.insert') {
+          const params = req.params as { fields: { Name: string, Value: unknown }[] }
+          records = [...records, { Fields: [{ Name: 'id', Value: 2 }, ...params.fields] }]
+          return { version: 1, id: req.id, ok: true, result: records[records.length - 1] }
+        }
+        if (req.method === 'database.records.update') {
+          const params = req.params as { changes: { Name: string, Value: unknown }[] }
+          records = records.map((record, index) => index === 0
+            ? { Fields: record.Fields.map((field) => params.changes.find((change) => change.Name === field.Name) ?? field) }
+            : record)
+          return { version: 1, id: req.id, ok: true, result: 1 }
+        }
+        if (req.method === 'database.records.delete') {
+          const params = req.params as { key: { Name: string, Value: unknown }[] }
+          records = records.filter((record) => !params.key.every((key) => record.Fields.some((field) => field.Name === key.Name && field.Value === key.Value)))
+          return { version: 1, id: req.id, ok: true, result: 1 }
+        }
+        return { version: 1, id: req.id, ok: false, error: 'unexpected method' }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="database-connect"]').trigger('submit')
+    await flushPromises()
+    await wrapper.find('[data-control="database-table-people"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-control="database-new-name"]').setValue('Grace')
+    await wrapper.find('[data-control="database-record-add"]').trigger('submit')
+    await flushPromises()
+    expect(calls).toContain('database.records.insert')
+    expect(wrapper.text()).toContain('Grace')
+
+    await wrapper.find('[data-control="database-record-edit-0"]').trigger('click')
+    await wrapper.find('[data-control="database-edit-name"]').setValue('Ada Lovelace')
+    await wrapper.find('[data-control="database-record-save-0"]').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('database.records.update')
+    expect(wrapper.text()).toContain('Ada Lovelace')
+
+    await wrapper.find('[data-control="database-record-delete-1"]').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('database.records.delete')
+    expect(wrapper.text()).not.toContain('Grace')
+  })
+
+  it('commits queued record edits atomically as one transaction', async () => {
+    const calls: string[] = []
+    let connectEngine = ''
+    const columns = [
+      { Name: 'id', Type: 'INTEGER', Nullable: false, PrimaryKey: true, Ordinal: 0 },
+      { Name: 'name', Type: 'TEXT', Nullable: false, PrimaryKey: false, Ordinal: 1 },
+    ]
+    type Field = { Name: string, Value: unknown }
+    type Record = { Fields: Field[] }
+    let records: Record[] = []
+    let nextId = 1
+    const transport: Transport = {
+      async call(req) {
+        calls.push(req.method)
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'database.connect') {
+          const params = req.params as { engine: string }
+          connectEngine = params.engine
+          return { version: 1, id: req.id, ok: true, result: { engine: params.engine } }
+        }
+        if (req.method === 'database.schema') {
+          return { version: 1, id: req.id, ok: true, result: { Tables: [{ Name: 'people', Columns: columns }] } }
+        }
+        if (req.method === 'database.records.list') {
+          return { version: 1, id: req.id, ok: true, result: { Columns: columns, Records: records } }
+        }
+        if (req.method === 'database.transaction') {
+          const params = req.params as { ops: { kind: string, fields?: Field[], key?: Field[], changes?: Field[] }[] }
+          const results = params.ops.map((op) => {
+            const key = op.key ?? []
+            const matches = (record: Record) => key.every((k) => record.Fields.some((field) => field.Name === k.Name && field.Value === k.Value))
+            if (op.kind === 'insert') {
+              const record: Record = { Fields: [{ Name: 'id', Value: nextId++ }, ...(op.fields ?? [])] }
+              records = [...records, record]
+              return { kind: 'insert', record }
+            }
+            if (op.kind === 'update') {
+              let affected = 0
+              records = records.map((record) => {
+                if (!matches(record)) return record
+                affected += 1
+                return { Fields: record.Fields.map((field) => op.changes?.find((change) => change.Name === field.Name) ?? field) }
+              })
+              return { kind: 'update', affected }
+            }
+            let affected = 0
+            records = records.filter((record) => {
+              if (!matches(record)) return true
+              affected += 1
+              return false
+            })
+            return { kind: 'delete', affected }
+          })
+          return { version: 1, id: req.id, ok: true, result: { results } }
+        }
+        return { version: 1, id: req.id, ok: false, error: 'unexpected method' }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="database-engine"]').setValue('fake')
+    await wrapper.find('[data-control="database-connect"]').trigger('submit')
+    await flushPromises()
+    expect(connectEngine).toBe('fake')
+    await wrapper.find('[data-control="database-table-people"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-control="database-batch-toggle"]').setValue(true)
+    await wrapper.find('[data-control="database-new-name"]').setValue('Grace')
+    await wrapper.find('[data-control="database-record-add"]').trigger('submit')
+    await flushPromises()
+    await wrapper.find('[data-control="database-new-name"]').setValue('Alan')
+    await wrapper.find('[data-control="database-record-add"]').trigger('submit')
+    await flushPromises()
+    expect(calls).not.toContain('database.records.insert')
+    expect(wrapper.text()).toContain('2 pending')
+
+    await wrapper.find('[data-control="database-batch-commit"]').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('database.transaction')
+    expect(wrapper.text()).toContain('Grace')
+    expect(wrapper.text()).toContain('Alan')
+  })
+
   it('does not overwrite the project name while the input is focused', async () => {
     vi.useFakeTimers()
     let name = 'Old'
