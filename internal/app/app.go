@@ -103,6 +103,7 @@ func (a *App) register() {
 	_ = a.d.Register("ui.control", a.handleUIControl)
 	_ = a.d.Register("database.connect", a.handleDatabaseConnect)
 	_ = a.d.Register("database.close", a.handleDatabaseClose)
+	_ = a.d.Register("database.engines", a.handleDatabaseEngines)
 	_ = a.d.Register("database.schema", a.handleDatabaseSchema)
 	_ = a.d.Register("database.records.list", a.handleDatabaseRecordsList)
 	_ = a.d.Register("database.records.insert", a.handleDatabaseRecordInsert)
@@ -151,7 +152,26 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	if old != nil {
 		_ = old.Close()
 	}
-	return map[string]any{"engine": provider.Name(), "dsn": params.DSN, "mode": params.Mode}, nil
+	return map[string]any{
+		"engine":       provider.Name(),
+		"dsn":          params.DSN,
+		"mode":         databaseModeName(mode),
+		"capabilities": connection.Capabilities(),
+	}, nil
+}
+
+// databaseModeName renders an operating mode with the same spelling a client
+// sends, so the connect result echoes the resolved mode.
+func databaseModeName(mode database.OperatingMode) string {
+	if mode == database.External {
+		return "external"
+	}
+	return "managed"
+}
+
+// handleDatabaseEngines lists the registered engines and their capabilities.
+func (a *App) handleDatabaseEngines(_ context.Context, _ protocol.Request) (any, error) {
+	return map[string]any{"engines": a.providers.Engines()}, nil
 }
 
 func (a *App) handleDatabaseClose(_ context.Context, _ protocol.Request) (any, error) {

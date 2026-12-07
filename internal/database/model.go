@@ -39,11 +39,11 @@ type Config struct {
 // degrade gracefully rather than assuming uniform behaviour.
 type Capabilities struct {
 	// Transactions reports whether nested/explicit transactions are supported.
-	Transactions bool
+	Transactions bool `json:"transactions"`
 	// ParameterizedQueries reports whether prepared/params queries are used.
-	ParameterizedQueries bool
+	ParameterizedQueries bool `json:"parameterizedQueries"`
 	// SchemaEvolution reports whether the provider can create/alter schema.
-	SchemaEvolution bool
+	SchemaEvolution bool `json:"schemaEvolution"`
 }
 
 // Column is a single column's metadata.

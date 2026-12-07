@@ -7,15 +7,15 @@ import (
 	"bento/core/apperr"
 )
 
-func testTable() Table {
-	return Table{
-		Name: "people",
-		Columns: []Column{
-			{Name: "id", Type: "INTEGER", PrimaryKey: true, Ordinal: 0},
-			{Name: "name", Type: "TEXT", Ordinal: 1},
-			{Name: "age", Type: "INTEGER", Ordinal: 2},
-		},
+// openFakeConformance returns a seeded fake connection for the shared suite.
+func openFakeConformance(t *testing.T, mode OperatingMode) Connection {
+	c, err := NewFakeProvider().Open(context.Background(), Config{Mode: mode})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
 	}
+	c.(*fakeConn).SchemaTable(conformanceTable())
+	t.Cleanup(func() { _ = c.Close() })
+	return c
 }
 
 func openTestConnection(t *testing.T, cfg Config) Connection {
@@ -24,9 +24,13 @@ func openTestConnection(t *testing.T, cfg Config) Connection {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	c.(*fakeConn).SchemaTable(testTable())
+	c.(*fakeConn).SchemaTable(conformanceTable())
 	t.Cleanup(func() { _ = c.Close() })
 	return c
+}
+
+func TestFakeProviderConformance(t *testing.T) {
+	runProviderConformance(t, openFakeConformance)
 }
 
 func TestRegistryRegisterGetAndRejectDuplicates(t *testing.T) {
@@ -56,6 +60,23 @@ func TestRegistryRejectsNilAndEmptyProvider(t *testing.T) {
 	}
 }
 
+func TestRegistryEnginesSortedWithCapabilities(t *testing.T) {
+	r := NewRegistry()
+	if err := r.Register(NewSQLiteProvider()); err != nil {
+		t.Fatalf("Register sqlite: %v", err)
+	}
+	if err := r.Register(NewFakeProvider()); err != nil {
+		t.Fatalf("Register fake: %v", err)
+	}
+	engines := r.Engines()
+	if len(engines) != 2 || engines[0].Name != "fake" || engines[1].Name != "sqlite" {
+		t.Fatalf("engines = %#v, want [fake sqlite]", engines)
+	}
+	if !engines[0].Capabilities.Transactions || !engines[1].Capabilities.Transactions {
+		t.Fatalf("capabilities = %#v", engines)
+	}
+}
+
 type emptyNameProvider struct{}
 
 func (*emptyNameProvider) Name() string               { return "" }
@@ -64,122 +85,3 @@ func (*emptyNameProvider) Open(context.Context, Config) (Connection, error) {
 	return nil, nil
 }
 func (*emptyNameProvider) Close() error { return nil }
-
-func TestSchemaAndRecordCRUD(t *testing.T) {
-	ctx := context.Background()
-	c := openTestConnection(t, Config{Mode: Managed})
-
-	schema, err := c.Schema(ctx)
-	if err != nil {
-		t.Fatalf("Schema: %v", err)
-	}
-	if len(schema.Tables) != 1 || schema.Tables[0].Name != "people" {
-		t.Fatalf("schema = %#v", schema)
-	}
-
-	record, err := c.InsertRecord(ctx, "people", []Field{
-		{Name: "id", Value: int64(1)},
-		{Name: "name", Value: "Ada"},
-		{Name: "age", Value: int64(36)},
-	})
-	if err != nil {
-		t.Fatalf("InsertRecord: %v", err)
-	}
-	if len(record.Fields) != 3 || record.Fields[1].Value != "Ada" {
-		t.Fatalf("record = %#v", record)
-	}
-
-	affected, err := c.UpdateRecord(ctx, "people",
-		[]Field{{Name: "id", Value: int64(1)}},
-		[]Field{{Name: "age", Value: int64(37)}})
-	if err != nil || affected != 1 {
-		t.Fatalf("UpdateRecord = %d, %v", affected, err)
-	}
-
-	result, err := c.ListRecords(ctx, QuerySpec{Table: "people"})
-	if err != nil {
-		t.Fatalf("ListRecords: %v", err)
-	}
-	if len(result.Records) != 1 || result.Records[0].Fields[2].Value != int64(37) {
-		t.Fatalf("records = %#v", result.Records)
-	}
-
-	affected, err = c.DeleteRecord(ctx, "people",
-		[]Field{{Name: "id", Value: int64(1)}})
-	if err != nil || affected != 1 {
-		t.Fatalf("DeleteRecord = %d, %v", affected, err)
-	}
-}
-
-func TestDeleteMissingTableIsNotFound(t *testing.T) {
-	c := openTestConnection(t, Config{Mode: Managed})
-	if _, err := c.DeleteRecord(context.Background(), "missing", nil); !apperr.Is(err, apperr.ErrNotFound) {
-		t.Fatalf("error = %v, want not_found", err)
-	}
-}
-
-func TestListRecordsFiltersSortsAndPages(t *testing.T) {
-	ctx := context.Background()
-	c := openTestConnection(t, Config{Mode: Managed})
-	for _, fields := range [][]Field{
-		{{Name: "id", Value: 1}, {Name: "name", Value: "Bea"}, {Name: "age", Value: 30}},
-		{{Name: "id", Value: 2}, {Name: "name", Value: "Ada"}, {Name: "age", Value: 40}},
-		{{Name: "id", Value: 3}, {Name: "name", Value: "Ada"}, {Name: "age", Value: 20}},
-	} {
-		if _, err := c.InsertRecord(ctx, "people", fields); err != nil {
-			t.Fatalf("InsertRecord: %v", err)
-		}
-	}
-
-	result, err := c.ListRecords(ctx, QuerySpec{
-		Table:   "people",
-		Filters: []ColumnFilter{{Column: "age", Op: GTE, Value: 20}},
-		Sort:    []Sort{{Column: "name"}, {Column: "age", Desc: true}},
-		Offset:  1,
-		Limit:   2,
-	})
-	if err != nil {
-		t.Fatalf("ListRecords: %v", err)
-	}
-	if len(result.Records) != 2 {
-		t.Fatalf("record count = %d, want 2", len(result.Records))
-	}
-	if got := result.Records[0].Fields[1].Value; got != "Ada" {
-		t.Fatalf("first name = %v, want Ada", got)
-	}
-}
-
-func TestExternalConnectionRejectsWrites(t *testing.T) {
-	ctx := context.Background()
-	c := openTestConnection(t, Config{Mode: External})
-	if _, err := c.InsertRecord(ctx, "people", []Field{{Name: "name", Value: "Ada"}}); !apperr.Is(err, apperr.ErrPermission) {
-		t.Fatalf("InsertRecord error = %v, want permission_denied", err)
-	}
-	if _, err := c.UpdateRecord(ctx, "people", nil, nil); !apperr.Is(err, apperr.ErrPermission) {
-		t.Fatalf("UpdateRecord error = %v, want permission_denied", err)
-	}
-	if _, err := c.DeleteRecord(ctx, "people", nil); !apperr.Is(err, apperr.ErrPermission) {
-		t.Fatalf("DeleteRecord error = %v, want permission_denied", err)
-	}
-}
-
-func TestTransactionRollback(t *testing.T) {
-	ctx := context.Background()
-	c := openTestConnection(t, Config{Mode: Managed})
-	err := c.Tx(ctx, func(ctx context.Context, tx Connection) error {
-		if _, err := tx.InsertRecord(ctx, "people", []Field{{Name: "id", Value: 1}}); err != nil {
-			return err
-		}
-		return apperr.Wrap(apperr.ErrInvalidRequest, "abort", nil)
-	})
-	if !apperr.Is(err, apperr.ErrInvalidRequest) {
-		t.Fatalf("Tx error = %v, want invalid_request", err)
-	}
-	result, err := c.ListRecords(ctx, QuerySpec{Table: "people"})
-	if err != nil {
-		t.Fatalf("ListRecords: %v", err)
-	}
-	if len(result.Records) != 0 {
-		t.Fatalf("transaction leaked %d records", len(result.Records))
-	}
-}

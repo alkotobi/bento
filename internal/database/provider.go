@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"sort"
 	"sync"
 
 	"bento/core/apperr"
@@ -76,6 +77,28 @@ func (r *Registry) Register(p Provider) error {
 	}
 	r.m[name] = p
 	return nil
+}
+
+// Engine is a registered provider's name and static capabilities, suitable for
+// discovery by clients that must adapt to engine differences.
+type Engine struct {
+	// Name is the registry key clients pass to connect.
+	Name string `json:"name"`
+	// Capabilities is the engine's feature set.
+	Capabilities Capabilities `json:"capabilities"`
+}
+
+// Engines returns the registered engines sorted by name. The result is a
+// snapshot, safe to use after later registrations.
+func (r *Registry) Engines() []Engine {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	engines := make([]Engine, 0, len(r.m))
+	for name, provider := range r.m {
+		engines = append(engines, Engine{Name: name, Capabilities: provider.Capabilities()})
+	}
+	sort.Slice(engines, func(i, j int) bool { return engines[i].Name < engines[j].Name })
+	return engines
 }
 
 // Get returns the provider registered under name, or [apperr.ErrNotFound].

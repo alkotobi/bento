@@ -183,6 +183,20 @@ func TestDatabaseTransactionCommand(t *testing.T) {
 	}
 }
 
+func TestDatabaseEnginesCommand(t *testing.T) {
+	a := app.New(fixedClock(), logx.Nop{})
+	r := New(a.Transport(), &bytes.Buffer{}, &bytes.Buffer{})
+
+	var result struct{ Engines []database.Engine }
+	decodeCLIResult(t, runCLIJSON(t, r, "database", "engines"), &result)
+	if len(result.Engines) != 1 || result.Engines[0].Name != "sqlite" {
+		t.Fatalf("engines = %#v", result.Engines)
+	}
+	if !result.Engines[0].Capabilities.Transactions {
+		t.Fatalf("sqlite capabilities = %#v", result.Engines[0].Capabilities)
+	}
+}
+
 func TestParseCLIValue(t *testing.T) {
 	tests := []struct {
 		raw  string

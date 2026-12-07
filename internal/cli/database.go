@@ -31,6 +31,11 @@ func (r *Runner) runDatabase(ctx context.Context, positional []string, jsonOutpu
 			return r.usage(jsonOutput, "database close takes no arguments")
 		}
 		return r.databaseCall(ctx, "database.close", nil, jsonOutput)
+	case "engines":
+		if len(positional) != 2 {
+			return r.usage(jsonOutput, "database engines takes no arguments")
+		}
+		return r.databaseCall(ctx, "database.engines", nil, jsonOutput)
 	case "schema":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "database schema takes no arguments")

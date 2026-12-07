@@ -92,6 +92,10 @@ Makefile                  The gate: make check
   engine through the provider registry (CLI `--engine`, Vue engine field), and
   `database.transaction` runs batched record operations atomically through the
   CLI and the Vue batch-edit workflow.
+- **Phase 2 capability hardening** done: `database.engines` discovery exposes
+  each engine's capabilities, the Vue browser disables batch edits when
+  transactions are unsupported, and a shared provider conformance suite runs the
+  same contract against the fake and SQLite engines.
 - **Next:** a second real engine (PostgreSQL) to prove the provider abstraction,
   then JavaScript data/workflow automation before expanding the visual designer
   (ADR-012).

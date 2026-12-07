@@ -152,6 +152,18 @@ func TestDatabaseEngineInjection(t *testing.T) {
 	tr := a.Transport()
 	ctx := context.Background()
 
+	engines, err := tr.Call(ctx, protocol.NewRequest("db-e0", "database.engines", nil))
+	if err != nil || !engines.OK {
+		t.Fatalf("database.engines failed: %v %+v", err, engines)
+	}
+	listed, ok := engines.Result.(map[string]any)
+	if !ok {
+		t.Fatalf("engines result type = %T", engines.Result)
+	}
+	if got, ok := listed["engines"].([]database.Engine); !ok || len(got) != 1 || got[0].Name != "fake" || !got[0].Capabilities.Transactions {
+		t.Fatalf("engines = %#v", listed["engines"])
+	}
+
 	connect, err := tr.Call(ctx, protocol.NewRequest("db-e1", "database.connect",
 		map[string]any{"engine": "fake"}))
 	if err != nil || !connect.OK {
@@ -160,6 +172,9 @@ func TestDatabaseEngineInjection(t *testing.T) {
 	result, ok := connect.Result.(map[string]any)
 	if !ok || result["engine"] != "fake" {
 		t.Fatalf("connect result = %#v, want engine fake", connect.Result)
+	}
+	if capabilities, ok := result["capabilities"].(database.Capabilities); !ok || !capabilities.Transactions {
+		t.Fatalf("connect capabilities = %#v", result["capabilities"])
 	}
 
 	schema, err := tr.Call(ctx, protocol.NewRequest("db-e2", "database.schema", nil))
