@@ -4,22 +4,26 @@
 *.test
 *.out
 
+# NativeView / cgo dynamic libraries (built into ../nativeView, but ignore if dropped here)
+*.dylib
+*.so
+*.dll
+
 # Coverage & temp
 coverage.out
 coverage.*.out
 /tmp/
-/dist/
 
 # OS / editor junk
 .DS_Store
 *.swp
 
-# Secrets / local data — never commit real credentials or account data
+# Secrets / local data — never commit real credentials, account data, or local DBs
 /data/
 *.local
 *.local.json
 *.env
 
-# Node (Vue frontend, when it lands)
+# Node frontend lives under web/ and ships its own .gitignore (node_modules, dist).
+# node_modules/ only matches nested copies that leak to the top level.
 node_modules/
-/dist-web/
