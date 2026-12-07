@@ -39,16 +39,16 @@ var (
 // codeMap is the sentinel-to-stable-code table the dispatcher reports to the
 // frontend. Add new codes here, never by special-casing in a service.
 var codeMap = map[error]string{
-	ErrInvalidRequest:       "invalid_request",
-	ErrNotFound:             "not_found",
-	ErrPermission:           "permission_denied",
-	ErrReadOnly:             "read_only",
-	ErrUnsavedChanges:       "unsaved_changes",
-	ErrUnsupportedFormat:    "unsupported_format_version",
-	ErrMigrationFailed:      "migration_failed",
-	ErrMediaNotFound:        "media_not_found",
+	ErrInvalidRequest:        "invalid_request",
+	ErrNotFound:              "not_found",
+	ErrPermission:            "permission_denied",
+	ErrReadOnly:              "read_only",
+	ErrUnsavedChanges:        "unsaved_changes",
+	ErrUnsupportedFormat:     "unsupported_format_version",
+	ErrMigrationFailed:       "migration_failed",
+	ErrMediaNotFound:         "media_not_found",
 	ErrCredentialUnavailable: "credential_unavailable",
-	ErrInternal:             "internal",
+	ErrInternal:              "internal",
 }
 
 // codeDefault is the fallback reported for a non-nil error matching no sentinel.
