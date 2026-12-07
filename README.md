@@ -91,7 +91,8 @@ internal/                  Application services; may import core
 web/src/
   service.ts                 Typed transport + shared service client
   layout/                    Custom Vue renderer, node components, registry, sample
-  components/                Database, script, and layout panels
+  designer/                  Editing model: snapping, schema defaults, undo/redo store
+  components/                Database, script, layout, and designer panels
 cmd/                            Thin executable entry points
 scripts/                   check helpers wired into `make check`
 Makefile                  The gate: make check
@@ -137,10 +138,13 @@ Makefile                  The gate: make check
   store layouts behind the shared store, exposed through `bento layout
   save|get|list|delete` and the typed Vue service client (ADR-016). Storage is
   in-memory until the project file format (ADR-009) is decided.
-- **Next:** the visual designer itself (Phase 5): a component palette, drag/drop
-  with optional grid snapping, property editing, undo/redo, and save/load over
-  the new persistence services; then expand scripting (storage, triggers,
-  resource limits); PostgreSQL is deferred to a later provider.
+- **Phase 5 designer slice** done: a component palette, drag/drop with optional
+  grid snapping, resize, property and binding editing, undo/redo, and save/load
+  over the persistence services, with preview through the shared renderer
+  (ADR-017). The editing model is a framework-independent TypeScript store.
+- **Next:** form/record-detail components, action wiring for buttons, and the
+  durable project file format (ADR-009); then expand scripting (storage,
+  triggers, resource limits); PostgreSQL is deferred to a later provider.
 
 ## Where to start
 

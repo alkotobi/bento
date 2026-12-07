@@ -220,11 +220,13 @@ Exit criteria:
 
 ### Phase 5 — Visual Designer
 
-Status: The persistence prerequisite is implemented. `layout.save|get|list|delete`
-and the matching CLI commands validate and store layouts behind a shared,
-transport-independent store (ADR-016); storage is in-memory until the project
-file format (ADR-009) is accepted. The designer UI (palette, drag/drop, grid
-snapping, property editing, undo/redo) remains to be built on top of it.
+Status: The designer UI is implemented on top of the layout engine and the
+shared persistence services (ADR-015, ADR-016, ADR-017). The palette,
+drag/drop with optional grid snapping, property and binding editing, and
+undo/redo live in the Vue client and produce ordinary versioned layout
+documents. Storage remains in-memory until the project file format (ADR-009) is
+accepted; resize, preview mode, and save/load are wired through the shared
+services.
 
 Objective: Allow users to create interfaces visually.
 
