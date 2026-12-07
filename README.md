@@ -35,6 +35,9 @@ go run ./cmd/bento project list
 go run ./cmd/bento project create "My Project"
 go run ./cmd/bento project list --json
 go run ./cmd/bento script run "bento.ping()" --json
+go run ./cmd/bento layout components --json
+go run ./cmd/bento layout validate '{"version":1,"components":[]}' --json
+go run ./cmd/bento layout render ./layout.json --width 390 --data '{"name":"Ada"}' --json
 ```
 
 Run the Vue project shell and local HTTP bridge:
@@ -73,9 +76,14 @@ core/                      Application core; imports nothing internal
 internal/                  Application services; may import core
   app/                        Host-independent service wiring (system + project)
   project/                   Project management (Store, in-memory)
+  layout/                    Versioned layout model, registry, bindings, responsive
   transport/                 Dispatcher + in-memory transport
   logx/                      Minimal structured-logging surface
-  cli/                         Shared CLI project command runner
+  cli/                         Shared CLI command runner (project, database, script, layout)
+web/src/
+  service.ts                 Typed transport + shared service client
+  layout/                    Custom Vue renderer, node components, registry, sample
+  components/                Database, script, and layout panels
 cmd/                            Thin executable entry points
 scripts/                   check helpers wired into `make check`
 Makefile                  The gate: make check
@@ -113,9 +121,13 @@ Makefile                  The gate: make check
 - **MySQL proof** done: `make integration-mysql` stands up a throwaway server and
   runs the shared conformance suite; the `mysql-integration` CI workflow does the
   same against a service container.
-- **Next:** expand scripting (storage, triggers, resource limits), then the JSON
-  layout engine (Phase 4) and the visual designer (Phase 5, still last per
-  PLAN); PostgreSQL is deferred to a later provider.
+- **Phase 4 layout engine** done: versioned layout JSON, an eight-component schema
+  registry, static/field bindings, validation, and breakpoint-resolved rendering
+  are shared through `layout.components|validate|resolve`, `bento layout`, and a
+  custom Vue renderer (ADR-015).
+- **Next:** the visual designer (Phase 5) that edits the layout JSON, then
+  expand scripting (storage, triggers, resource limits); PostgreSQL is deferred
+  to a later provider.
 
 ## Where to start
 
