@@ -1,0 +1,25 @@
+# Build output
+/bin/
+*.exe
+*.test
+*.out
+
+# Coverage & temp
+coverage.out
+coverage.*.out
+/tmp/
+/dist/
+
+# OS / editor junk
+.DS_Store
+*.swp
+
+# Secrets / local data — never commit real credentials or account data
+/data/
+*.local
+*.local.json
+*.env
+
+# Node (Vue frontend, when it lands)
+node_modules/
+/dist-web/

@@ -1,0 +1,55 @@
+- # Architecture Decision Records
+  
+  This directory contains important technical and product decisions.
+  
+  Each significant architectural decision should have its own ADR.
+  
+  ## Status definitions
+  
+  - Proposed: Under consideration.
+  - Accepted: Approved for implementation.
+  - Rejected: Considered and rejected.
+  - Superseded: Replaced by another decision.
+  
+  ## Decision register
+  
+  | ID      | Topic                          | Status   |
+  | ------- | ------------------------------ | -------- |
+  | ADR-001 | Frontend technology            | Accepted |
+  | ADR-002 | Backend technology             | Accepted |
+  | ADR-003 | Layout storage format          | Accepted |
+  | ADR-004 | Database provider architecture | Accepted |
+  | ADR-005 | NativeView integration         | Proposed |
+  | ADR-006 | Backend communication          | Proposed |
+  | ADR-007 | Initial database engine        | Proposed |
+  | ADR-008 | Mobile deployment              | Proposed |
+  | ADR-009 | Project file format            | Proposed |
+  | ADR-010 | Synchronization strategy       | Proposed |
+  
+  ## Current confirmed decisions
+  
+  ### Frontend
+  Vue 3 + TypeScript.
+  
+  ### Backend
+  Go.
+  
+  ### Desktop host
+  NativeView.
+  
+  ### Layout model
+  Versioned JSON.
+  
+  ### Layout designer
+  Hybrid free positioning with optional grid snapping.
+  
+  ### Database architecture
+  Multiple database engines through provider interfaces.
+  
+  ## Rules
+  
+  - Never silently change an accepted decision.
+  - Explain alternatives before proposing a major change.
+  - Record important trade-offs.
+  - Update the register when an ADR changes status.
+  - Do not create ADRs for trivial implementation details.

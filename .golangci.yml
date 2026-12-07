@@ -1,0 +1,16 @@
+# golangci-lint config for bento. Install: go install github.com/golangci/
+# golangci-lint/cmd/golangci-lint@latest  (see Makefile `lint`).
+run:
+  timeout: 3m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - gofmt
+    - gofumpt
+    - bodyclose
+    - unconvert
+    - unused
+    - misspell
