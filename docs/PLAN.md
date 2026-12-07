@@ -128,7 +128,7 @@ Tasks:
 Initial database:
 SQLite is the accepted starting point (ADR-007).
 
-A second provider, potentially PostgreSQL, should validate that the abstraction supports more than one engine.
+MySQL is the second provider (ADR-013), validating that the abstraction supports more than one engine; PostgreSQL is deferred.
 
 Deliverable:
 A functional database browser.

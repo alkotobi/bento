@@ -1,7 +1,7 @@
 # ADR-007: Initial database engine
 
 ## Status
-Accepted
+Accepted (amended in part by ADR-013: the second engine is MySQL, not PostgreSQL)
 
 ## Date
 2026-12-07
@@ -38,6 +38,10 @@ which engine is first and which driver backs it.
 local, offline "managed project" operating mode and is trivially embeddable.
 A second provider — **PostgreSQL** — is the validation target that proves the
 provider interface is genuinely database-independent, per §7.
+
+> **Amendment (ADR-013):** the second provider implemented next is **MySQL**;
+> PostgreSQL is deferred to a later provider. The reasoning and the MySQL-specific
+> implementation are recorded in ADR-013.
 
 This is a Phase 2 decision. The driver dependency is **not** added in Phase 1;
 it is introduced together with `docs/DEPENDENCIES.md` when the provider is

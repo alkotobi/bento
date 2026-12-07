@@ -8,7 +8,7 @@ An open-source, Bento-inspired visual database and rapid application development
 - **Frontend:** Vue 3 + TypeScript (planned)
 - **Desktop host:** NativeView (planned)
 - **Layouts:** versioned JSON, rendered by one shared Vue renderer
-- **Databases:** provider/adapter architecture (SQLite first, then PostgreSQL)
+- **Databases:** provider/adapter architecture (SQLite and MySQL, more engines later)
 
 See [`docs/bento_mobile_ready_architecture.md`](docs/bento_mobile_ready_architecture.md)
 for the roadmap and [`AGENTS.md`](AGENTS.md) for the hard rules every change must
@@ -95,10 +95,12 @@ Makefile                  The gate: make check
 - **Phase 2 capability hardening** done: `database.engines` discovery exposes
   each engine's capabilities, the Vue browser disables batch edits when
   transactions are unsupported, and a shared provider conformance suite runs the
-  same contract against the fake and SQLite engines.
-- **Next:** a second real engine (PostgreSQL) to prove the provider abstraction,
-  then JavaScript data/workflow automation before expanding the visual designer
-  (ADR-012).
+  same contract against the fake, SQLite, and MySQL engines.
+- **Phase 2 MySQL slice** done: the MySQL provider (ADR-013) passes the shared
+  conformance suite against a live server, proving the abstraction over a
+  networked engine.
+- **Next:** JavaScript data/workflow automation before expanding the visual
+  designer (ADR-012); PostgreSQL is deferred to a later provider.
 
 ## Where to start
 

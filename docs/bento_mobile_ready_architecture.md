@@ -315,8 +315,8 @@ The application inspects an existing schema. Default to read-only access
 until the user explicitly enables write operations. Do not silently
 modify external schemas.
 
-Start with SQLite, then add PostgreSQL to test that the provider
-abstraction is genuinely database-independent.
+Start with SQLite, then add MySQL to test that the provider
+abstraction is genuinely database-independent; PostgreSQL is deferred.
 
 ## 8. Responsive layout model
 
@@ -492,7 +492,7 @@ development:
 -   [ ] Layout JSON schema with responsive breakpoints.
 -   [ ] Custom Vue component registry and renderer.
 -   [ ] Database provider interface.
--   [ ] SQLite provider and PostgreSQL proof of concept.
+-   [ ] SQLite provider and MySQL proof of concept.
 -   [ ] Project metadata and layout versioning.
 -   [ ] Automated tests for shared contracts.
 
