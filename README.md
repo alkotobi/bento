@@ -30,9 +30,24 @@ frontend.
 AGENTS.md                  Hard rules + the agent workflow (read first)
 docs/                      Architecture, mobile plan, ADRs, feature specs
 core/                      Application core; imports nothing internal
+  protocol/                  Versioned request/response envelope
+  apperr/                    Typed error sentinels + stable codes
+internal/                  Application services; may import core
+  app/                        Host-independent service wiring (system + project)
+  project/                   Project management (Store, in-memory)
+  transport/                 Dispatcher + in-memory transport
+  logx/                      Minimal structured-logging surface
 scripts/                   check helpers wired into `make check`
 Makefile                  The gate: make check
 ```
+
+## Status
+
+- **Phase 0 (foundation)** done: Go module, `make check` gate, `core/protocol`.
+- **Phase 1 (application core)** done: typed errors, a dispatcher with an
+  in-memory transport, the project store, and a host-independent `App`. The
+  frontend can now call backend services over `App.Transport()` (ADR-005/006).
+- Next: Phase 2 — the database provider architecture (ADR-007: SQLite first).
 
 ## Where to start
 
