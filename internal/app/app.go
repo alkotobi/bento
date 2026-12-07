@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 
 	"bento/core/apperr"
@@ -17,12 +18,17 @@ import (
 	"bento/internal/transport"
 )
 
+// defaultEngine is the engine selected when a connect request omits one.
+const defaultEngine = "sqlite"
+
 // App is the transport-independent application backend.
 type App struct {
 	// log receives structured diagnostics.
 	log logx.Logger
 	// store is the project store the services operate on.
 	store project.Store
+	// providers maps engine names to database providers (engine injection).
+	providers *database.Registry
 	// d routes request methods to handlers.
 	d      *transport.Dispatcher
 	uiMu   sync.Mutex
@@ -46,13 +52,33 @@ type UISnapshot struct {
 	State    map[string]any `json:"state"`
 }
 
-// New builds an App with a fresh in-memory project store and registers the
-// Phase 1 service handlers.
+// New builds an App with a fresh in-memory project store, the built-in provider
+// registry, and the Phase 1 service handlers.
 func New(clock project.Clock, log logx.Logger) *App {
+	return NewWithProviders(clock, log, DefaultProviders())
+}
+
+// DefaultProviders returns a registry with the built-in database engines
+// registered. Callers may register additional engines on the result before
+// passing it to [NewWithProviders].
+func DefaultProviders() *database.Registry {
+	r := database.NewRegistry()
+	_ = r.Register(database.NewSQLiteProvider())
+	return r
+}
+
+// NewWithProviders builds an App over an explicit provider registry so callers
+// can inject engines (a second real engine, or the fake provider in tests). A
+// nil registry falls back to [DefaultProviders].
+func NewWithProviders(clock project.Clock, log logx.Logger, providers *database.Registry) *App {
+	if providers == nil {
+		providers = DefaultProviders()
+	}
 	a := &App{
-		log:   log,
-		store: project.NewMemoryStore(clock),
-		d:     transport.NewWithLogger(log),
+		log:       log,
+		store:     project.NewMemoryStore(clock),
+		providers: providers,
+		d:         transport.NewWithLogger(log),
 	}
 	a.register()
 	return a
@@ -82,10 +108,12 @@ func (a *App) register() {
 	_ = a.d.Register("database.records.insert", a.handleDatabaseRecordInsert)
 	_ = a.d.Register("database.records.update", a.handleDatabaseRecordUpdate)
 	_ = a.d.Register("database.records.delete", a.handleDatabaseRecordDelete)
+	_ = a.d.Register("database.transaction", a.handleDatabaseTransaction)
 }
 
 func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (any, error) {
 	var params struct {
+		Engine      string `json:"engine"`
 		DSN         string `json:"dsn"`
 		Mode        string `json:"mode"`
 		AllowWrites bool   `json:"allowWrites"`
@@ -102,7 +130,15 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	default:
 		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "unknown database mode: "+params.Mode, nil)
 	}
-	connection, err := database.NewSQLiteProvider().Open(ctx, database.Config{
+	engine := strings.TrimSpace(params.Engine)
+	if engine == "" {
+		engine = defaultEngine
+	}
+	provider, err := a.providers.Get(engine)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := provider.Open(ctx, database.Config{
 		DSN: params.DSN, Mode: mode, AllowWrites: params.AllowWrites,
 	})
 	if err != nil {
@@ -115,7 +151,7 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	if old != nil {
 		_ = old.Close()
 	}
-	return map[string]any{"engine": "sqlite", "dsn": params.DSN, "mode": params.Mode}, nil
+	return map[string]any{"engine": provider.Name(), "dsn": params.DSN, "mode": params.Mode}, nil
 }
 
 func (a *App) handleDatabaseClose(_ context.Context, _ protocol.Request) (any, error) {
@@ -205,6 +241,25 @@ func (a *App) handleDatabaseRecordDelete(ctx context.Context, req protocol.Reque
 		return nil, err
 	}
 	return connection.DeleteRecord(ctx, params.Table, params.Key)
+}
+
+// handleDatabaseTransaction runs a batch of record operations atomically.
+func (a *App) handleDatabaseTransaction(ctx context.Context, req protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	var params struct {
+		Ops []database.TxOp `json:"ops"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	results, err := database.RunTransaction(ctx, connection, params.Ops)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"results": results}, nil
 }
 
 // handleUIInspect returns the project screen, controls, and current state.

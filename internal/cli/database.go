@@ -19,12 +19,12 @@ func (r *Runner) runDatabase(ctx context.Context, positional []string, jsonOutpu
 		if len(positional) < 3 {
 			return r.usage(jsonOutput, "database connect requires a DSN")
 		}
-		mode, allowWrites, rest := databaseConnectOptions(positional[2:])
+		mode, engine, allowWrites, rest := databaseConnectOptions(positional[2:])
 		if len(rest) != 1 {
 			return r.usage(jsonOutput, "database connect takes one DSN")
 		}
 		return r.databaseCall(ctx, "database.connect", map[string]any{
-			"dsn": rest[0], "mode": mode, "allowWrites": allowWrites,
+			"dsn": rest[0], "engine": engine, "mode": mode, "allowWrites": allowWrites,
 		}, jsonOutput)
 	case "close":
 		if len(positional) != 2 {
@@ -41,6 +41,15 @@ func (r *Runner) runDatabase(ctx context.Context, positional []string, jsonOutpu
 			return r.usage(jsonOutput, "database records requires list|insert|update|delete")
 		}
 		return r.runDatabaseRecords(ctx, positional[2:], jsonOutput)
+	case "transaction":
+		if len(positional) != 3 {
+			return r.usage(jsonOutput, "database transaction requires a JSON array of operations")
+		}
+		var ops []database.TxOp
+		if err := json.Unmarshal([]byte(positional[2]), &ops); err != nil {
+			return r.usage(jsonOutput, "database transaction operations must be a JSON array: "+err.Error())
+		}
+		return r.databaseCall(ctx, "database.transaction", map[string]any{"ops": ops}, jsonOutput)
 	default:
 		return r.usage(jsonOutput, "unknown database command")
 	}
@@ -109,8 +118,9 @@ func (r *Runner) databaseCall(ctx context.Context, method string, params any, js
 	return 0
 }
 
-func databaseConnectOptions(args []string) (string, bool, []string) {
+func databaseConnectOptions(args []string) (string, string, bool, []string) {
 	mode := "managed"
+	engine := ""
 	allowWrites := false
 	positional := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
@@ -120,13 +130,18 @@ func databaseConnectOptions(args []string) (string, bool, []string) {
 				mode = args[i+1]
 				i++
 			}
+		case "--engine":
+			if i+1 < len(args) {
+				engine = args[i+1]
+				i++
+			}
 		case "--allow-writes":
 			allowWrites = true
 		default:
 			positional = append(positional, args[i])
 		}
 	}
-	return mode, allowWrites, positional
+	return mode, engine, allowWrites, positional
 }
 
 func databaseListOptions(args []string) (string, int, int, error) {

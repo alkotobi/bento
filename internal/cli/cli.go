@@ -225,7 +225,7 @@ func (r *Runner) usage(jsonOutput bool, message string) int {
 		resp := protocol.NewFail("", "invalid_request", message)
 		_ = r.writeJSON(resp)
 	} else {
-		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name] [--json]; bento database connect|close|schema|records list|insert|update|delete [--server URL] [--json]; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
+		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name] [--json]; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | schema | records list|insert|update|delete | transaction <json> [--server URL] [--json]; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
 	}
 	return 1
 }

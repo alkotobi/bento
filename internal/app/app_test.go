@@ -140,3 +140,39 @@ func TestSQLiteDatabaseConnectSchemaAndClose(t *testing.T) {
 		t.Fatalf("closed database.schema = %+v", closed)
 	}
 }
+
+// TestDatabaseEngineInjection verifies database.connect selects an injected
+// provider by engine name instead of hardcoding SQLite.
+func TestDatabaseEngineInjection(t *testing.T) {
+	providers := database.NewRegistry()
+	if err := providers.Register(database.NewFakeProvider()); err != nil {
+		t.Fatalf("register fake provider: %v", err)
+	}
+	a := NewWithProviders(fixedClock(), logx.Nop{}, providers)
+	tr := a.Transport()
+	ctx := context.Background()
+
+	connect, err := tr.Call(ctx, protocol.NewRequest("db-e1", "database.connect",
+		map[string]any{"engine": "fake"}))
+	if err != nil || !connect.OK {
+		t.Fatalf("database.connect fake failed: %v %+v", err, connect)
+	}
+	result, ok := connect.Result.(map[string]any)
+	if !ok || result["engine"] != "fake" {
+		t.Fatalf("connect result = %#v, want engine fake", connect.Result)
+	}
+
+	schema, err := tr.Call(ctx, protocol.NewRequest("db-e2", "database.schema", nil))
+	if err != nil || !schema.OK {
+		t.Fatalf("database.schema fake failed: %v %+v", err, schema)
+	}
+
+	unknown, err := tr.Call(ctx, protocol.NewRequest("db-e3", "database.connect",
+		map[string]any{"engine": "missing"}))
+	if err != nil {
+		t.Fatalf("unexpected transport error: %v", err)
+	}
+	if unknown.OK || unknown.Code != apperr.Code(apperr.ErrNotFound) {
+		t.Fatalf("unknown engine connect = %+v, want not_found", unknown)
+	}
+}

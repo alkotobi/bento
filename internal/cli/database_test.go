@@ -92,7 +92,7 @@ func TestDatabaseRecordWriteCommands(t *testing.T) {
 	a := app.New(fixedClock(), logx.Nop{})
 	r := New(a.Transport(), &bytes.Buffer{}, &bytes.Buffer{})
 
-	runCLIJSON(t, r, "database", "connect", dsn, "--mode", "managed")
+	runCLIJSON(t, r, "database", "connect", dsn, "--engine", "sqlite", "--mode", "managed")
 
 	var inserted database.Record
 	decodeCLIResult(t, runCLIJSON(t, r,
@@ -130,6 +130,59 @@ func TestDatabaseRecordWriteCommands(t *testing.T) {
 	}
 }
 
+func TestDatabaseTransactionCommand(t *testing.T) {
+	dsn := seedCLIDatabase(t, `CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL, age INTEGER)`)
+	a := app.New(fixedClock(), logx.Nop{})
+	r := New(a.Transport(), &bytes.Buffer{}, &bytes.Buffer{})
+
+	runCLIJSON(t, r, "database", "connect", dsn, "--engine", "sqlite", "--mode", "managed")
+
+	ops := []database.TxOp{
+		{Kind: database.TxInsert, Table: "people", Fields: []database.Field{{Name: "id", Value: int64(1)}, {Name: "name", Value: "Ada"}}},
+		{Kind: database.TxInsert, Table: "people", Fields: []database.Field{{Name: "id", Value: int64(2)}, {Name: "name", Value: "Grace"}}},
+		{Kind: database.TxUpdate, Table: "people", Key: []database.Field{{Name: "id", Value: int64(2)}}, Changes: []database.Field{{Name: "age", Value: int64(45)}}},
+	}
+	payload, err := json.Marshal(ops)
+	if err != nil {
+		t.Fatalf("marshal ops: %v", err)
+	}
+
+	var committed struct{ Results []database.TxOpResult }
+	decodeCLIResult(t, runCLIJSON(t, r, "database", "transaction", string(payload)), &committed)
+	if len(committed.Results) != len(ops) {
+		t.Fatalf("results = %#v", committed.Results)
+	}
+	if committed.Results[2].Kind != database.TxUpdate || committed.Results[2].Affected != 1 {
+		t.Fatalf("update result = %#v", committed.Results[2])
+	}
+
+	var records database.ResultSet
+	decodeCLIResult(t, runCLIJSON(t, r, "database", "records", "list", "people"), &records)
+	if len(records.Records) != 2 {
+		t.Fatalf("committed records = %#v", records.Records)
+	}
+
+	failing := []database.TxOp{
+		{Kind: database.TxInsert, Table: "people", Fields: []database.Field{{Name: "id", Value: int64(3)}, {Name: "name", Value: "Rollback"}}},
+		{Kind: database.TxDelete, Table: "missing", Key: []database.Field{{Name: "id", Value: int64(3)}}},
+	}
+	failingPayload, err := json.Marshal(failing)
+	if err != nil {
+		t.Fatalf("marshal failing ops: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	r.stdout = &stdout
+	r.stderr = &stderr
+	if code := r.Run(context.Background(), []string{"database", "transaction", string(failingPayload), "--json"}); code == 0 {
+		t.Fatalf("failing transaction returned success: %s", stdout.String())
+	}
+
+	decodeCLIResult(t, runCLIJSON(t, r, "database", "records", "list", "people"), &records)
+	if len(records.Records) != 2 {
+		t.Fatalf("rollback leaked records: %#v", records.Records)
+	}
+}
+
 func TestParseCLIValue(t *testing.T) {
 	tests := []struct {
 		raw  string
@@ -156,7 +209,7 @@ func TestDatabaseRecordWriteCommandsRejectMissingKeyOrChanges(t *testing.T) {
 	a := app.New(fixedClock(), logx.Nop{})
 	r := New(a.Transport(), &bytes.Buffer{}, &bytes.Buffer{})
 
-	runCLIJSON(t, r, "database", "connect", dsn, "--mode", "managed")
+	runCLIJSON(t, r, "database", "connect", dsn, "--engine", "sqlite", "--mode", "managed")
 
 	for _, args := range [][]string{
 		{"database", "records", "update", "people", "--set", "name=Ada"},

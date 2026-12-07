@@ -87,10 +87,14 @@ Makefile                  The gate: make check
   bridge and CLI inspection/control.
 - **Phase 2 SQLite slice** in progress: the pure-Go provider and shared
   database connect/schema/record services are wired to the CLI and Vue browser;
-  CLI record insert/update/delete commands are available.
-- **Next:** complete database record editing in the Vue browser and transaction
-  UX, then JavaScript data/workflow automation before expanding the visual
-  designer (ADR-012).
+  both clients can create, edit, and delete records.
+- **Phase 2 engine + transaction slice** done: `database.connect` selects an
+  engine through the provider registry (CLI `--engine`, Vue engine field), and
+  `database.transaction` runs batched record operations atomically through the
+  CLI and the Vue batch-edit workflow.
+- **Next:** a second real engine (PostgreSQL) to prove the provider abstraction,
+  then JavaScript data/workflow automation before expanding the visual designer
+  (ADR-012).
 
 ## Where to start
 
