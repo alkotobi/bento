@@ -19,7 +19,8 @@ LINE_TARGET  ?= 400
 FORMATTER  := $(shell command -v gofumpt 2>/dev/null || command -v gofmt)
 
 .PHONY: all check build test test-race vet fmt fmt-check lint \
-        check-size check-imports scan-secrets vuln cover clean
+        check-size check-imports scan-secrets vuln cover clean \
+        frontend-test frontend-build desktop
 
 all: check build
 
@@ -27,9 +28,18 @@ build:
 	@mkdir -p $(BIN)
 	$(GO) build ./...
 
+desktop:
+	bash scripts/run_nativeview.sh
+
 # check is the gate the AGENTS.md mandates. It must be green before continuing.
-check: fmt-check vet lint check-size check-imports scan-secrets test-race vuln
+check: fmt-check vet lint check-size check-imports scan-secrets test-race frontend-test frontend-build vuln
 	@echo "bento: all checks passed"
+
+frontend-test:
+	npm --prefix web test
+
+frontend-build:
+	npm --prefix web run build
 
 fmt:
 	$(FORMATTER) -w .
