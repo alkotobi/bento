@@ -13,6 +13,7 @@ import (
 	"bento/core/apperr"
 	"bento/core/protocol"
 	"bento/internal/database"
+	"bento/internal/layout"
 	"bento/internal/logx"
 	"bento/internal/project"
 	"bento/internal/transport"
@@ -29,6 +30,8 @@ type App struct {
 	store project.Store
 	// providers maps engine names to database providers (engine injection).
 	providers *database.Registry
+	// layouts is the component registry layout services validate and render against.
+	layouts *layout.Registry
 	// d routes request methods to handlers.
 	d      *transport.Dispatcher
 	uiMu   sync.Mutex
@@ -79,6 +82,7 @@ func NewWithProviders(clock project.Clock, log logx.Logger, providers *database.
 		log:       log,
 		store:     project.NewMemoryStore(clock),
 		providers: providers,
+		layouts:   layout.NewDefaultRegistry(),
 		d:         transport.NewWithLogger(log),
 	}
 	a.register()
@@ -112,6 +116,9 @@ func (a *App) register() {
 	_ = a.d.Register("database.records.delete", a.handleDatabaseRecordDelete)
 	_ = a.d.Register("database.transaction", a.handleDatabaseTransaction)
 	_ = a.d.Register("script.run", a.handleScriptRun)
+	_ = a.d.Register("layout.components", a.handleLayoutComponents)
+	_ = a.d.Register("layout.validate", a.handleLayoutValidate)
+	_ = a.d.Register("layout.resolve", a.handleLayoutResolve)
 }
 
 func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (any, error) {
