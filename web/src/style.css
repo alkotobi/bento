@@ -370,6 +370,7 @@ button {
 .project span { color: #64748b; font-size: 13px; }
 .empty, .error { color: #64748b; }
 .error { color: #b91c1c; }
+.hint { color: #64748b; font-size: 0.9rem; }
 .database-browser { margin-top: 24px; }
 .database-browser form { margin-top: 12px; }
 .table-browser { display: grid; gap: 16px; margin-top: 16px; }

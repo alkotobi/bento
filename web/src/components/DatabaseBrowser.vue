@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   ProjectService,
+  type DatabaseCapabilities,
   type DatabaseColumn,
+  type DatabaseEngine,
   type DatabaseField,
   type DatabaseRecord,
   type DatabaseResultSet,
@@ -15,6 +17,8 @@ const props = defineProps<{ service: ProjectService }>()
 const error = ref('')
 const dsn = ref(':memory:')
 const engine = ref('sqlite')
+const engines = ref<DatabaseEngine[]>([])
+const capabilities = ref<DatabaseCapabilities | null>(null)
 const tables = ref<DatabaseTable[]>([])
 const result = ref<DatabaseResultSet | null>(null)
 const selectedTable = ref('')
@@ -28,6 +32,7 @@ const columns = computed(() => result.value?.Columns ?? [])
 const primaryKeyNames = computed(() => new Set(columns.value.filter((column) => column.PrimaryKey).map((column) => column.Name)))
 const canEdit = computed(() => primaryKeyNames.value.size > 0)
 const pendingCount = computed(() => pending.value.length)
+const supportsTransactions = computed(() => capabilities.value?.transactions ?? false)
 
 function message(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback
@@ -40,10 +45,31 @@ function resetRecordState() {
   pending.value = []
 }
 
+onMounted(loadEngines)
+
+// loadEngines discovers the registered engines for the connect field. Discovery
+// is optional: a failure leaves the field as a free-text engine name.
+async function loadEngines() {
+  try {
+    const list = await props.service.listDatabaseEngines()
+    engines.value = list
+    if (list.length > 0 && !list.some((item) => item.name === engine.value)) {
+      engine.value = list[0].name
+    }
+  } catch {
+    engines.value = []
+  }
+}
+
 async function connect() {
   error.value = ''
   try {
-    await props.service.connectDatabase(dsn.value, 'managed', engine.value)
+    const info = await props.service.connectDatabase(dsn.value, 'managed', engine.value)
+    capabilities.value = info.capabilities
+    if (!info.capabilities.transactions) {
+      batchMode.value = false
+      pending.value = []
+    }
     await refreshSchema()
   } catch (cause) {
     error.value = message(cause, 'Unable to connect to database')
@@ -236,7 +262,11 @@ function discardBatch() {
           v-model="engine"
           name="database-engine"
           autocomplete="off"
+          list="database-engine-options"
         />
+        <datalist id="database-engine-options">
+          <option v-for="item in engines" :key="item.name" :value="item.name" />
+        </datalist>
       </div>
       <label for="database-dsn">DSN</label>
       <div class="create-row">
@@ -252,6 +282,9 @@ function discardBatch() {
     </form>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="capabilities" class="hint" data-control="database-capabilities">
+      Transactions: {{ supportsTransactions ? 'supported' : 'unsupported' }}
+    </p>
 
     <div v-if="tables.length > 0" class="table-browser">
       <div class="table-list" data-control="database-table-list">
@@ -270,14 +303,19 @@ function discardBatch() {
         <h3>{{ selectedTable }}</h3>
         <div class="batch-bar">
           <label>
-            <input type="checkbox" data-control="database-batch-toggle" v-model="batchMode" />
+            <input
+              type="checkbox"
+              data-control="database-batch-toggle"
+              v-model="batchMode"
+              :disabled="!supportsTransactions"
+            />
             Batch edits
           </label>
           <span v-if="pendingCount > 0" data-control="database-pending-count">{{ pendingCount }} pending</span>
           <button
             type="button"
             data-control="database-batch-commit"
-            :disabled="pendingCount === 0"
+            :disabled="pendingCount === 0 || !supportsTransactions"
             @click="commitBatch"
           >
             Commit

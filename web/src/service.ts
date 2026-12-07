@@ -109,6 +109,24 @@ export interface DatabaseTxResult {
   results: DatabaseTxOpResult[]
 }
 
+export interface DatabaseCapabilities {
+  transactions: boolean
+  parameterizedQueries: boolean
+  schemaEvolution: boolean
+}
+
+export interface DatabaseEngine {
+  name: string
+  capabilities: DatabaseCapabilities
+}
+
+export interface DatabaseConnectInfo {
+  engine: string
+  dsn: string
+  mode: string
+  capabilities: DatabaseCapabilities
+}
+
 export class ProjectService {
   private sequence = 0
   private readonly transport: Transport
@@ -148,12 +166,20 @@ export class ProjectService {
     }
   }
 
-  async connectDatabase(dsn: string, mode = 'managed', engine = 'sqlite'): Promise<unknown> {
+  async connectDatabase(dsn: string, mode = 'managed', engine = 'sqlite'): Promise<DatabaseConnectInfo> {
     const response = await this.call('database.connect', { dsn, mode, engine })
     if (!response.ok) {
       throw new Error(response.error ?? 'Unable to connect to database')
     }
-    return response.result
+    return response.result as DatabaseConnectInfo
+  }
+
+  async listDatabaseEngines(): Promise<DatabaseEngine[]> {
+    const response = await this.call('database.engines')
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to list database engines')
+    }
+    return (response.result as { engines: DatabaseEngine[] }).engines
   }
 
   async databaseSchema(): Promise<DatabaseSchema> {

@@ -52,7 +52,17 @@ describe('project shell', () => {
           return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
         }
         if (req.method === 'database.connect') {
-          return { version: 1, id: req.id, ok: true, result: { engine: 'sqlite', dsn: ':memory:', mode: 'managed' } }
+          return {
+            version: 1,
+            id: req.id,
+            ok: true,
+            result: {
+              engine: 'sqlite',
+              dsn: ':memory:',
+              mode: 'managed',
+              capabilities: { transactions: true, parameterizedQueries: true, schemaEvolution: true },
+            },
+          }
         }
         if (req.method === 'database.schema') {
           return {
@@ -106,7 +116,12 @@ describe('project shell', () => {
           return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
         }
         if (req.method === 'database.connect') {
-          return { version: 1, id: req.id, ok: true, result: { engine: 'sqlite' } }
+          return {
+            version: 1,
+            id: req.id,
+            ok: true,
+            result: { engine: 'sqlite', capabilities: { transactions: true, parameterizedQueries: true, schemaEvolution: true } },
+          }
         }
         if (req.method === 'database.schema') {
           return { version: 1, id: req.id, ok: true, result: { Tables: [{ Name: 'people', Columns: columns }] } }
@@ -181,10 +196,23 @@ describe('project shell', () => {
         if (req.method === 'ui.inspect') {
           return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
         }
+        if (req.method === 'database.engines') {
+          return {
+            version: 1,
+            id: req.id,
+            ok: true,
+            result: { engines: [{ name: 'sqlite', capabilities: { transactions: true, parameterizedQueries: true, schemaEvolution: true } }] },
+          }
+        }
         if (req.method === 'database.connect') {
           const params = req.params as { engine: string }
           connectEngine = params.engine
-          return { version: 1, id: req.id, ok: true, result: { engine: params.engine } }
+          return {
+            version: 1,
+            id: req.id,
+            ok: true,
+            result: { engine: params.engine, capabilities: { transactions: true, parameterizedQueries: true, schemaEvolution: true } },
+          }
         }
         if (req.method === 'database.schema') {
           return { version: 1, id: req.id, ok: true, result: { Tables: [{ Name: 'people', Columns: columns }] } }
@@ -249,6 +277,56 @@ describe('project shell', () => {
     expect(calls).toContain('database.transaction')
     expect(wrapper.text()).toContain('Grace')
     expect(wrapper.text()).toContain('Alan')
+  })
+
+  it('discovers engines and disables batch edits when transactions are unsupported', async () => {
+    const columns = [
+      { Name: 'id', Type: 'INTEGER', Nullable: false, PrimaryKey: true, Ordinal: 0 },
+      { Name: 'name', Type: 'TEXT', Nullable: false, PrimaryKey: false, Ordinal: 1 },
+    ]
+    const noTransactions = { transactions: false, parameterizedQueries: true, schemaEvolution: false }
+    const transport: Transport = {
+      async call(req) {
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'database.engines') {
+          return {
+            version: 1,
+            id: req.id,
+            ok: true,
+            result: { engines: [{ name: 'fake', capabilities: noTransactions }, { name: 'sqlite', capabilities: { transactions: true, parameterizedQueries: true, schemaEvolution: true } }] },
+          }
+        }
+        if (req.method === 'database.connect') {
+          return { version: 1, id: req.id, ok: true, result: { engine: 'fake', capabilities: noTransactions } }
+        }
+        if (req.method === 'database.schema') {
+          return { version: 1, id: req.id, ok: true, result: { Tables: [{ Name: 'people', Columns: columns }] } }
+        }
+        if (req.method === 'database.records.list') {
+          return { version: 1, id: req.id, ok: true, result: { Columns: columns, Records: [{ Fields: [{ Name: 'id', Value: 1 }, { Name: 'name', Value: 'Ada' }] }] } }
+        }
+        return { version: 1, id: req.id, ok: false, error: 'unexpected method' }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    expect(wrapper.findAll('#database-engine-options option')).toHaveLength(2)
+
+    await wrapper.find('[data-control="database-engine"]').setValue('fake')
+    await wrapper.find('[data-control="database-connect"]').trigger('submit')
+    await flushPromises()
+    await wrapper.find('[data-control="database-table-people"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Transactions: unsupported')
+    expect((wrapper.find('[data-control="database-batch-toggle"]').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.find('[data-control="database-batch-commit"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('does not overwrite the project name while the input is focused', async () => {
