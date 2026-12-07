@@ -23,24 +23,24 @@ func (r *Runner) runDatabase(ctx context.Context, positional []string, jsonOutpu
 		if len(rest) != 1 {
 			return r.usage(jsonOutput, "database connect takes one DSN")
 		}
-		return r.databaseCall(ctx, "database.connect", map[string]any{
+		return r.callService(ctx, "database.connect", map[string]any{
 			"dsn": rest[0], "engine": engine, "mode": mode, "allowWrites": allowWrites,
 		}, jsonOutput)
 	case "close":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "database close takes no arguments")
 		}
-		return r.databaseCall(ctx, "database.close", nil, jsonOutput)
+		return r.callService(ctx, "database.close", nil, jsonOutput)
 	case "engines":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "database engines takes no arguments")
 		}
-		return r.databaseCall(ctx, "database.engines", nil, jsonOutput)
+		return r.callService(ctx, "database.engines", nil, jsonOutput)
 	case "schema":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "database schema takes no arguments")
 		}
-		return r.databaseCall(ctx, "database.schema", nil, jsonOutput)
+		return r.callService(ctx, "database.schema", nil, jsonOutput)
 	case "records":
 		if len(positional) < 3 {
 			return r.usage(jsonOutput, "database records requires list|insert|update|delete")
@@ -54,7 +54,7 @@ func (r *Runner) runDatabase(ctx context.Context, positional []string, jsonOutpu
 		if err := json.Unmarshal([]byte(positional[2]), &ops); err != nil {
 			return r.usage(jsonOutput, "database transaction operations must be a JSON array: "+err.Error())
 		}
-		return r.databaseCall(ctx, "database.transaction", map[string]any{"ops": ops}, jsonOutput)
+		return r.callService(ctx, "database.transaction", map[string]any{"ops": ops}, jsonOutput)
 	default:
 		return r.usage(jsonOutput, "unknown database command")
 	}
@@ -68,13 +68,13 @@ func (r *Runner) runDatabaseRecords(ctx context.Context, positional []string, js
 			return r.usage(jsonOutput, err.Error())
 		}
 		query := database.QuerySpec{Table: table, Limit: limit, Offset: offset}
-		return r.databaseCall(ctx, "database.records.list", query, jsonOutput)
+		return r.callService(ctx, "database.records.list", query, jsonOutput)
 	case "insert":
 		table, fields, err := databaseInsertOptions(positional[1:])
 		if err != nil {
 			return r.usage(jsonOutput, err.Error())
 		}
-		return r.databaseCall(ctx, "database.records.insert", map[string]any{
+		return r.callService(ctx, "database.records.insert", map[string]any{
 			"table": table, "fields": fields,
 		}, jsonOutput)
 	case "update":
@@ -82,7 +82,7 @@ func (r *Runner) runDatabaseRecords(ctx context.Context, positional []string, js
 		if err != nil {
 			return r.usage(jsonOutput, err.Error())
 		}
-		return r.databaseCall(ctx, "database.records.update", map[string]any{
+		return r.callService(ctx, "database.records.update", map[string]any{
 			"table": table, "key": key, "changes": changes,
 		}, jsonOutput)
 	case "delete":
@@ -90,7 +90,7 @@ func (r *Runner) runDatabaseRecords(ctx context.Context, positional []string, js
 		if err != nil {
 			return r.usage(jsonOutput, err.Error())
 		}
-		return r.databaseCall(ctx, "database.records.delete", map[string]any{
+		return r.callService(ctx, "database.records.delete", map[string]any{
 			"table": table, "key": key,
 		}, jsonOutput)
 	default:
@@ -98,7 +98,7 @@ func (r *Runner) runDatabaseRecords(ctx context.Context, positional []string, js
 	}
 }
 
-func (r *Runner) databaseCall(ctx context.Context, method string, params any, jsonOutput bool) int {
+func (r *Runner) callService(ctx context.Context, method string, params any, jsonOutput bool) int {
 	resp, err := r.call(ctx, method, params)
 	if err != nil {
 		return r.transportFailure(jsonOutput, err)

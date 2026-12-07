@@ -111,6 +111,7 @@ func (a *App) register() {
 	_ = a.d.Register("database.records.update", a.handleDatabaseRecordUpdate)
 	_ = a.d.Register("database.records.delete", a.handleDatabaseRecordDelete)
 	_ = a.d.Register("database.transaction", a.handleDatabaseTransaction)
+	_ = a.d.Register("script.run", a.handleScriptRun)
 }
 
 func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (any, error) {

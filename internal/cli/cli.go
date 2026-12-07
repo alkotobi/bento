@@ -44,6 +44,9 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 	if positional[0] == "database" {
 		return r.runDatabase(ctx, positional, jsonOutput)
 	}
+	if positional[0] == "script" {
+		return r.runScript(ctx, positional, jsonOutput)
+	}
 	if positional[0] != "project" || len(positional) < 2 {
 		return r.usage(jsonOutput, "unknown command")
 	}
@@ -225,7 +228,7 @@ func (r *Runner) usage(jsonOutput bool, message string) int {
 		resp := protocol.NewFail("", "invalid_request", message)
 		_ = r.writeJSON(resp)
 	} else {
-		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name] [--json]; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json> [--server URL] [--json]; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
+		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name] [--json]; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json> | script run <source>|--file <path> [--server URL] [--json]; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
 	}
 	return 1
 }
