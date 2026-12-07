@@ -20,7 +20,13 @@ obey.
 make check      # fmt + vet + size + downward-only imports + secret scan + test -race
 make build      # go build ./...
 make test-race  # unit tests with the race detector
+make integration-mysql  # provider conformance against a throwaway MySQL server
 ```
+
+`make integration-mysql` uses `BENTO_MYSQL_DSN` when set (for example in CI);
+otherwise it starts an isolated `mysqld` under `./tmp`, runs the suite, and
+removes it. The same suite also runs against MySQL in the `mysql-integration`
+CI workflow.
 
 Project commands use the same application services as the GUI:
 
@@ -28,6 +34,7 @@ Project commands use the same application services as the GUI:
 go run ./cmd/bento project list
 go run ./cmd/bento project create "My Project"
 go run ./cmd/bento project list --json
+go run ./cmd/bento script run "bento.ping()" --json
 ```
 
 Run the Vue project shell and local HTTP bridge:
@@ -99,12 +106,16 @@ Makefile                  The gate: make check
 - **Phase 2 MySQL slice** done: the MySQL provider (ADR-013) passes the shared
   conformance suite against a live server, proving the abstraction over a
   networked engine.
-- **Phase 3.5 scripting slice** done: `script.run` and `bento script run` execute
-  user JavaScript that calls the shared services (ADR-012/ADR-014) and returns
-  `{value, logs}` with stable error codes; no filesystem, network, or timers are
-  exposed.
-- **Next:** expand scripting (storage, triggers, resource limits) and the visual
-  designer (ADR-012); PostgreSQL is deferred to a later provider.
+- **Phase 3.5 scripting slice** done: `script.run`, `bento script run`, and the
+  Vue script panel execute user JavaScript that calls the shared services
+  (ADR-012/ADR-014) and return `{value, logs}` with stable error codes; no
+  filesystem, network, or timers are exposed.
+- **MySQL proof** done: `make integration-mysql` stands up a throwaway server and
+  runs the shared conformance suite; the `mysql-integration` CI workflow does the
+  same against a service container.
+- **Next:** expand scripting (storage, triggers, resource limits), then the JSON
+  layout engine (Phase 4) and the visual designer (Phase 5, still last per
+  PLAN); PostgreSQL is deferred to a later provider.
 
 ## Where to start
 

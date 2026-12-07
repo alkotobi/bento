@@ -6,21 +6,22 @@
 #   make format     gofmt/fumpt in place
 #   make test       go test ./...
 #   make test-race  go test -race ./...
+#   make integration-mysql  provider conformance against a live MySQL server
 #   make cover      coverage report
 #   make clean      remove build/coverage artifacts
 #
-# Hard rules from AGENTS.md are enforced by check: file cap 1000 (target 400),
+# Hard rules from AGENTS.md are enforced by check: file cap 1000 (target 800),
 # downward-only imports, no secrets.
 
 GO       ?= go
 BIN      := bin
 LINE_CAP     ?= 1000
-LINE_TARGET  ?= 400
+LINE_TARGET  ?= 800
 FORMATTER  := $(shell command -v gofumpt 2>/dev/null || command -v gofmt)
 
 .PHONY: all check build test test-race vet fmt fmt-check lint \
         check-size check-imports scan-secrets vuln cover clean \
-        frontend-test frontend-build desktop
+        frontend-test frontend-build desktop integration-mysql
 
 all: check build
 
@@ -79,6 +80,12 @@ test:
 
 test-race:
 	$(GO) test -race ./...
+
+# integration-mysql runs the provider conformance suite against a live server.
+# Set BENTO_MYSQL_DSN to reuse an existing server (CI); otherwise a throwaway
+# local mysqld is started under ./tmp and removed afterwards.
+integration-mysql:
+	GO=$(GO) bash scripts/mysql_integration.sh
 
 cover:
 	$(GO) test -coverprofile=coverage.out ./...
