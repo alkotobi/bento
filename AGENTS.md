@@ -5,7 +5,7 @@ An open-source, Bento-inspired visual database application.
 
 ## 0. The Ten Commandments (read this if you read nothing else)
 
-1. **[HARD] No file exceeds 1000 lines.** Target ≤ 400. Split before you hit 800.
+1. **[HARD] No file exceeds 1000 lines.** Target ≤ 800. Split before you hit 800.
 2. **[HARD] One responsibility per file, one purpose per package.** If you need "and" to describe it, split it.
 3. **[HARD] Dependencies point downward only** (. `core` imports nothing internal.
 4. **[HARD] No behavior change without a test.** Write or update the test in the same change.
