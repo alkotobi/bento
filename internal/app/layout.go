@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"bento/core/apperr"
 	"bento/core/protocol"
@@ -52,4 +53,53 @@ func (a *App) handleLayoutResolve(_ context.Context, req protocol.Request) (any,
 		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "invalid layout: "+layout.IssueSummary(issues), nil)
 	}
 	return model, nil
+}
+
+// handleLayoutSave validates and stores a layout, overwriting an existing one
+// when the request supplies its id (ADR-016).
+func (a *App) handleLayoutSave(ctx context.Context, req protocol.Request) (any, error) {
+	var params struct {
+		ID     string        `json:"id"`
+		Layout layout.Layout `json:"layout"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	return a.layoutStore.Save(ctx, params.ID, params.Layout)
+}
+
+// handleLayoutGet returns one saved layout or an invalid-request/not-found error.
+func (a *App) handleLayoutGet(ctx context.Context, req protocol.Request) (any, error) {
+	var params struct {
+		ID string `json:"id"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(params.ID) == "" {
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "layout id is required", nil)
+	}
+	return a.layoutStore.Get(ctx, params.ID)
+}
+
+// handleLayoutList returns every saved layout in insertion order.
+func (a *App) handleLayoutList(ctx context.Context, _ protocol.Request) (any, error) {
+	return a.layoutStore.List(ctx)
+}
+
+// handleLayoutDelete removes a saved layout by id.
+func (a *App) handleLayoutDelete(ctx context.Context, req protocol.Request) (any, error) {
+	var params struct {
+		ID string `json:"id"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(params.ID) == "" {
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "layout id is required", nil)
+	}
+	if err := a.layoutStore.Delete(ctx, params.ID); err != nil {
+		return nil, err
+	}
+	return map[string]bool{"deleted": true}, nil
 }

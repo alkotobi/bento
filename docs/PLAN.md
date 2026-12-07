@@ -220,6 +220,12 @@ Exit criteria:
 
 ### Phase 5 — Visual Designer
 
+Status: The persistence prerequisite is implemented. `layout.save|get|list|delete`
+and the matching CLI commands validate and store layouts behind a shared,
+transport-independent store (ADR-016); storage is in-memory until the project
+file format (ADR-009) is accepted. The designer UI (palette, drag/drop, grid
+snapping, property editing, undo/redo) remains to be built on top of it.
+
 Objective: Allow users to create interfaces visually.
 
 Tasks:

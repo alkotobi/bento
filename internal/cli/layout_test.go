@@ -78,3 +78,61 @@ func TestLayoutRenderRejectsInvalidLayout(t *testing.T) {
 		t.Fatalf("expected non-zero exit")
 	}
 }
+
+func TestLayoutSaveGetListDeleteCommands(t *testing.T) {
+	r := newLayoutRunner()
+	doc := `{"version":1,"name":"Main","components":[{"id":"a","type":"text","rect":{"x":0,"y":0,"w":10,"h":10}}]}`
+
+	var saved layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "save", doc), &saved)
+	if saved.ID != "l1" || saved.Name != "Main" {
+		t.Fatalf("saved = %+v", saved)
+	}
+
+	var got layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "get", "l1"), &got)
+	if got.ID != "l1" || got.Layout.Version != layout.CurrentVersion {
+		t.Fatalf("got = %+v", got)
+	}
+
+	var list []layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "list"), &list)
+	if len(list) != 1 || list[0].ID != "l1" {
+		t.Fatalf("list = %+v", list)
+	}
+
+	var deleted map[string]bool
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "delete", "l1"), &deleted)
+	if !deleted["deleted"] {
+		t.Fatalf("delete result = %+v", deleted)
+	}
+
+	var missing []layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "list"), &missing)
+	if len(missing) != 0 {
+		t.Fatalf("list after delete = %+v", missing)
+	}
+}
+
+func TestLayoutSaveOverwritesWithID(t *testing.T) {
+	r := newLayoutRunner()
+	first := `{"version":1,"name":"First","components":[]}`
+	second := `{"version":1,"name":"Second","components":[]}`
+
+	var saved layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "save", first, "--id", "main"), &saved)
+	if saved.ID != "main" || saved.Name != "First" {
+		t.Fatalf("first save = %+v", saved)
+	}
+
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "save", second, "--id", "main"), &saved)
+	if saved.Name != "Second" {
+		t.Fatalf("overwrite = %+v", saved)
+	}
+
+	var list []layout.Saved
+	decodeCLIResult(t, runCLIJSON(t, r, "layout", "list"), &list)
+	if len(list) != 1 || list[0].Name != "Second" {
+		t.Fatalf("list after overwrite = %+v", list)
+	}
+}

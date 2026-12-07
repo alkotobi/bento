@@ -30,6 +30,7 @@
   | ADR-013 | MySQL as the second database provider     | Accepted |
   | ADR-014 | JavaScript scripting runtime and first slice | Accepted |
   | ADR-015 | Layout engine and custom renderer        | Accepted |
+  | ADR-016 | Layout persistence for the visual designer | Accepted |
   
   ## Current confirmed decisions
   

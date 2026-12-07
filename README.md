@@ -38,7 +38,15 @@ go run ./cmd/bento script run "bento.ping()" --json
 go run ./cmd/bento layout components --json
 go run ./cmd/bento layout validate '{"version":1,"components":[]}' --json
 go run ./cmd/bento layout render ./layout.json --width 390 --data '{"name":"Ada"}' --json
+go run ./cmd/bento layout save ./layout.json --id main --json
+go run ./cmd/bento layout list --json
+go run ./cmd/bento layout get main --json
+go run ./cmd/bento layout delete main --json
 ```
+
+Layout persistence is in memory (ADR-016), so saved layouts live in the running
+process. Point the CLI at a running server with `--server http://127.0.0.1:8787`
+to save and reopen layouts across commands.
 
 Run the Vue project shell and local HTTP bridge:
 
@@ -76,7 +84,7 @@ core/                      Application core; imports nothing internal
 internal/                  Application services; may import core
   app/                        Host-independent service wiring (system + project)
   project/                   Project management (Store, in-memory)
-  layout/                    Versioned layout model, registry, bindings, responsive
+  layout/                    Versioned layout model, registry, bindings, responsive, store
   transport/                 Dispatcher + in-memory transport
   logx/                      Minimal structured-logging surface
   cli/                         Shared CLI command runner (project, database, script, layout)
@@ -125,9 +133,14 @@ Makefile                  The gate: make check
   registry, static/field bindings, validation, and breakpoint-resolved rendering
   are shared through `layout.components|validate|resolve`, `bento layout`, and a
   custom Vue renderer (ADR-015).
-- **Next:** the visual designer (Phase 5) that edits the layout JSON, then
-  expand scripting (storage, triggers, resource limits); PostgreSQL is deferred
-  to a later provider.
+- **Phase 5 persistence slice** done: `layout.save|get|list|delete` validate and
+  store layouts behind the shared store, exposed through `bento layout
+  save|get|list|delete` and the typed Vue service client (ADR-016). Storage is
+  in-memory until the project file format (ADR-009) is decided.
+- **Next:** the visual designer itself (Phase 5): a component palette, drag/drop
+  with optional grid snapping, property editing, undo/redo, and save/load over
+  the new persistence services; then expand scripting (storage, triggers,
+  resource limits); PostgreSQL is deferred to a later provider.
 
 ## Where to start
 

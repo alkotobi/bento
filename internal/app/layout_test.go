@@ -95,3 +95,61 @@ func TestLayoutResolveRejectsInvalidLayout(t *testing.T) {
 		t.Fatalf("resolve invalid = %+v", resp)
 	}
 }
+
+func TestLayoutSaveGetListDelete(t *testing.T) {
+	a := New(fixedClock(), logx.Nop{})
+	tr := a.Transport()
+	ctx := context.Background()
+	doc := layout.Layout{Version: layout.CurrentVersion, Name: "Main", Components: []layout.Component{
+		{ID: "title", Type: "text", Rect: layout.Rect{W: 100, H: 20}},
+	}}
+
+	saved, err := tr.Call(ctx, protocol.NewRequest("s1", "layout.save", map[string]any{"layout": doc}))
+	if err != nil || !saved.OK {
+		t.Fatalf("layout.save: %v %+v", err, saved)
+	}
+	record, ok := saved.Result.(layout.Saved)
+	if !ok || record.ID != "l1" || record.Name != "Main" {
+		t.Fatalf("saved = %#v", saved.Result)
+	}
+
+	got, err := tr.Call(ctx, protocol.NewRequest("s2", "layout.get", map[string]any{"id": "l1"}))
+	if err != nil || !got.OK {
+		t.Fatalf("layout.get: %v %+v", err, got)
+	}
+	if stored, ok := got.Result.(layout.Saved); !ok || stored.ID != "l1" {
+		t.Fatalf("got = %#v", got.Result)
+	}
+
+	list, err := tr.Call(ctx, protocol.NewRequest("s3", "layout.list", nil))
+	if err != nil || !list.OK {
+		t.Fatalf("layout.list: %v %+v", err, list)
+	}
+	if records, ok := list.Result.([]layout.Saved); !ok || len(records) != 1 {
+		t.Fatalf("list = %#v", list.Result)
+	}
+
+	deleted, err := tr.Call(ctx, protocol.NewRequest("s4", "layout.delete", map[string]any{"id": "l1"}))
+	if err != nil || !deleted.OK {
+		t.Fatalf("layout.delete: %v %+v", err, deleted)
+	}
+	missing, err := tr.Call(ctx, protocol.NewRequest("s5", "layout.get", map[string]any{"id": "l1"}))
+	if err != nil {
+		t.Fatalf("transport error: %v", err)
+	}
+	if missing.OK || missing.Code != apperr.Code(apperr.ErrNotFound) {
+		t.Fatalf("get deleted = %+v", missing)
+	}
+}
+
+func TestLayoutSaveRejectsInvalidDocument(t *testing.T) {
+	a := New(fixedClock(), logx.Nop{})
+	resp, err := a.Transport().Call(context.Background(), protocol.NewRequest("s6", "layout.save",
+		map[string]any{"layout": layout.Layout{Version: 99}}))
+	if err != nil {
+		t.Fatalf("transport error: %v", err)
+	}
+	if resp.OK || resp.Code != apperr.Code(apperr.ErrInvalidRequest) {
+		t.Fatalf("save invalid = %+v", resp)
+	}
+}

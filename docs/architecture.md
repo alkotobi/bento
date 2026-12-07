@@ -175,6 +175,11 @@ path is exposed through the `layout.components`, `layout.validate`, and
 `layout.resolve` services, and through the `bento layout` CLI commands. See
 ADR-015 for the model, versioning, and registry contracts.
 
+Validated layouts are persisted through `layout.save|get|list|delete`, backed by
+an in-memory `layout.Store` until the project file format is decided (ADR-016,
+ADR-009). Storage sits behind the same transport-independent service boundary, so
+the designer and CLI save and reopen layouts the same way.
+
 ## 9. Responsive design
 
 The layout model must support:

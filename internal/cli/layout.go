@@ -15,7 +15,7 @@ import (
 // layout JSON through the shared services (ADR-011, ADR-015).
 func (r *Runner) runLayout(ctx context.Context, positional []string, jsonOutput bool) int {
 	if len(positional) < 2 {
-		return r.usage(jsonOutput, "layout requires components|validate|render")
+		return r.usage(jsonOutput, "layout requires components|validate|render|save|get|list|delete")
 	}
 	switch positional[1] {
 	case "components":
@@ -36,6 +36,23 @@ func (r *Runner) runLayout(ctx context.Context, positional []string, jsonOutput 
 		return r.callService(ctx, "layout.resolve", map[string]any{
 			"layout": doc, "width": width, "data": data,
 		}, jsonOutput)
+	case "save":
+		return r.saveLayout(ctx, positional[2:], jsonOutput)
+	case "get":
+		if len(positional) != 3 {
+			return r.usage(jsonOutput, "layout get requires one saved layout id")
+		}
+		return r.callService(ctx, "layout.get", map[string]any{"id": positional[2]}, jsonOutput)
+	case "list":
+		if len(positional) != 2 {
+			return r.usage(jsonOutput, "layout list takes no arguments")
+		}
+		return r.callService(ctx, "layout.list", nil, jsonOutput)
+	case "delete":
+		if len(positional) != 3 {
+			return r.usage(jsonOutput, "layout delete requires one saved layout id")
+		}
+		return r.callService(ctx, "layout.delete", map[string]any{"id": positional[2]}, jsonOutput)
 	default:
 		return r.usage(jsonOutput, "unknown layout command")
 	}
@@ -48,6 +65,41 @@ func (r *Runner) validateLayout(ctx context.Context, source string, jsonOutput b
 		return 1
 	}
 	return r.callService(ctx, "layout.validate", map[string]any{"layout": doc}, jsonOutput)
+}
+
+// saveLayout parses the save source plus its optional --id and stores the layout.
+func (r *Runner) saveLayout(ctx context.Context, args []string, jsonOutput bool) int {
+	id := ""
+	source := ""
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--id" {
+			if i+1 >= len(args) {
+				r.usage(jsonOutput, "layout save --id requires a value")
+				return 1
+			}
+			id = args[i+1]
+			i++
+			continue
+		}
+		if source != "" {
+			r.usage(jsonOutput, "layout save takes one JSON document or file")
+			return 1
+		}
+		source = args[i]
+	}
+	if source == "" {
+		r.usage(jsonOutput, "layout save requires a JSON document or file")
+		return 1
+	}
+	doc, ok := r.readLayout(source)
+	if !ok {
+		return 1
+	}
+	params := map[string]any{"layout": doc}
+	if id != "" {
+		params["id"] = id
+	}
+	return r.callService(ctx, "layout.save", params, jsonOutput)
 }
 
 // renderLayoutOptions parses the render source plus its --width/--data options.

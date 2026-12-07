@@ -227,6 +227,12 @@ export interface LayoutRenderModel {
   nodes: LayoutRenderNode[]
 }
 
+export interface SavedLayout {
+  id: string
+  name?: string
+  layout: Layout
+}
+
 export class ProjectService {
   private sequence = 0
   private readonly transport: Transport
@@ -364,6 +370,37 @@ export class ProjectService {
       throw new Error(response.error ?? 'Unable to render layout')
     }
     return response.result as LayoutRenderModel
+  }
+
+  async saveLayout(layout: Layout, id = ''): Promise<SavedLayout> {
+    const response = await this.call('layout.save', { id, layout })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to save layout')
+    }
+    return response.result as SavedLayout
+  }
+
+  async getLayout(id: string): Promise<SavedLayout> {
+    const response = await this.call('layout.get', { id })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to load layout')
+    }
+    return response.result as SavedLayout
+  }
+
+  async listLayouts(): Promise<SavedLayout[]> {
+    const response = await this.call('layout.list')
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to list layouts')
+    }
+    return response.result as SavedLayout[]
+  }
+
+  async deleteLayout(id: string): Promise<void> {
+    const response = await this.call('layout.delete', { id })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to delete layout')
+    }
   }
 
   private async call(method: string, params?: unknown): Promise<Response> {

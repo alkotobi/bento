@@ -32,6 +32,8 @@ type App struct {
 	providers *database.Registry
 	// layouts is the component registry layout services validate and render against.
 	layouts *layout.Registry
+	// layoutStore persists validated layouts for the designer and CLI (ADR-016).
+	layoutStore layout.Store
 	// d routes request methods to handlers.
 	d      *transport.Dispatcher
 	uiMu   sync.Mutex
@@ -85,6 +87,7 @@ func NewWithProviders(clock project.Clock, log logx.Logger, providers *database.
 		layouts:   layout.NewDefaultRegistry(),
 		d:         transport.NewWithLogger(log),
 	}
+	a.layoutStore = layout.NewMemoryStore(a.layouts)
 	a.register()
 	return a
 }
@@ -119,6 +122,10 @@ func (a *App) register() {
 	_ = a.d.Register("layout.components", a.handleLayoutComponents)
 	_ = a.d.Register("layout.validate", a.handleLayoutValidate)
 	_ = a.d.Register("layout.resolve", a.handleLayoutResolve)
+	_ = a.d.Register("layout.save", a.handleLayoutSave)
+	_ = a.d.Register("layout.get", a.handleLayoutGet)
+	_ = a.d.Register("layout.list", a.handleLayoutList)
+	_ = a.d.Register("layout.delete", a.handleLayoutDelete)
 }
 
 func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (any, error) {
