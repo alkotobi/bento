@@ -132,6 +132,101 @@ export interface ScriptResult {
   logs: string[]
 }
 
+export interface LayoutRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface LayoutBinding {
+  source: 'static' | 'field'
+  field?: string
+  value?: unknown
+}
+
+export interface LayoutResponsiveOverride {
+  rect?: LayoutRect
+  visible?: boolean
+}
+
+export interface LayoutComponent {
+  id: string
+  type: string
+  props?: Record<string, unknown>
+  rect: LayoutRect
+  visible?: boolean
+  binding?: LayoutBinding
+  responsive?: Record<string, LayoutResponsiveOverride>
+}
+
+export interface LayoutBreakpoint {
+  name: string
+  minWidth: number
+  maxWidth: number
+}
+
+export interface Layout {
+  version: number
+  name?: string
+  breakpoints?: LayoutBreakpoint[]
+  components: LayoutComponent[]
+}
+
+export interface LayoutPropertySchema {
+  key: string
+  label: string
+  type: 'string' | 'number' | 'integer' | 'boolean' | 'enum' | 'color'
+  required?: boolean
+  default?: unknown
+  enum?: string[]
+  min?: number
+  max?: number
+}
+
+export interface LayoutComponentSchema {
+  type: string
+  label: string
+  description?: string
+  properties: LayoutPropertySchema[]
+  primaryProperty?: string
+  bindable?: boolean
+}
+
+export interface LayoutComponents {
+  version: number
+  components: LayoutComponentSchema[]
+}
+
+export interface LayoutIssue {
+  path: string
+  code: string
+  message: string
+}
+
+export interface LayoutValidation {
+  valid: boolean
+  issues: LayoutIssue[]
+}
+
+export interface LayoutRenderNode {
+  id: string
+  type: string
+  props: Record<string, unknown>
+  rect: LayoutRect
+  visible: boolean
+  bound: boolean
+  value?: unknown
+}
+
+export interface LayoutRenderModel {
+  version: number
+  name?: string
+  breakpoint: string
+  width: number
+  nodes: LayoutRenderNode[]
+}
+
 export class ProjectService {
   private sequence = 0
   private readonly transport: Transport
@@ -241,6 +336,34 @@ export class ProjectService {
       throw new Error(response.error ?? 'Unable to run script')
     }
     return response.result as ScriptResult
+  }
+
+  async listLayoutComponents(): Promise<LayoutComponents> {
+    const response = await this.call('layout.components')
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to list layout components')
+    }
+    return response.result as LayoutComponents
+  }
+
+  async validateLayout(layout: Layout): Promise<LayoutValidation> {
+    const response = await this.call('layout.validate', { layout })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to validate layout')
+    }
+    return response.result as LayoutValidation
+  }
+
+  async resolveLayout(
+    layout: Layout,
+    width: number,
+    data: Record<string, unknown> = {},
+  ): Promise<LayoutRenderModel> {
+    const response = await this.call('layout.resolve', { layout, width, data })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to render layout')
+    }
+    return response.result as LayoutRenderModel
   }
 
   private async call(method: string, params?: unknown): Promise<Response> {

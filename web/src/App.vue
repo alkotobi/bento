@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import DatabaseBrowser from './components/DatabaseBrowser.vue'
+import LayoutPreview from './components/LayoutPreview.vue'
 import ScriptPanel from './components/ScriptPanel.vue'
 import {
   HttpTransport,
@@ -109,6 +110,8 @@ onUnmounted(() => {
       <DatabaseBrowser :service="service" />
 
       <ScriptPanel :service="service" />
+
+      <LayoutPreview :service="service" />
     </section>
   </main>
 </template>

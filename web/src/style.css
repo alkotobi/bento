@@ -421,3 +421,67 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .panel { padding: 20px; }
   .create-row { flex-direction: column; }
 }
+
+.layout-preview { margin-top: 24px; }
+.layout-preview form { margin-top: 12px; }
+.layout-preview textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.layout-preview textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
+.layout-preview input[type='number'] { max-width: 160px; }
+.layout-actions { display: flex; gap: 8px; margin-top: 12px; }
+.layout-actions button { margin-top: 0; }
+.layout-preview .hint { margin-top: 8px; }
+.layout-issues {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 6px;
+  color: #b91c1c;
+}
+.layout-issues code { background: #fef2f2; color: #b91c1c; }
+.layout-stage {
+  margin-top: 16px;
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 12px;
+  background: #f8fafc;
+}
+.layout-canvas {
+  position: relative;
+  min-height: 280px;
+  max-width: 100%;
+  margin: 0 auto;
+  background: white;
+  border-radius: 8px;
+}
+.layout-node { position: absolute; overflow: hidden; }
+.layout-heading { margin: 0; font-size: 24px; color: #0f172a; }
+.layout-text { margin: 0; color: #1f2937; white-space: pre-wrap; overflow-wrap: anywhere; }
+.layout-number, .layout-date { color: #1f2937; }
+.layout-checkbox { display: flex; align-items: center; gap: 8px; }
+.layout-checkbox input { flex: 0 0 auto; min-width: 0; }
+.layout-image { width: 100%; height: 100%; display: block; border-radius: 8px; }
+.layout-placeholder, .layout-unknown { color: #94a3b8; font-size: 13px; }
+.layout-divider { width: 100%; height: 100%; background: #e5e7eb; }
+.layout-button { width: 100%; height: 100%; }
+.layout-button--primary { background: #2563eb; }
+.layout-button--danger { background: #dc2626; }
+.layout-button--default { background: #475569; }
+.layout-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+}
