@@ -129,6 +129,53 @@ concurrency, conflict detection, and synchronization are deferred to ADR-010.
 Atomic temp+rename (in #7) is enough for one writer; locking and sync are not in
 scope.
 
+### 10. Image/attachment storage — the project holds a reference, not the bytes
+
+Today the `image` component's `src` is a bare string and a `field` binding only
+reads a key from the caller-supplied record map (ADR-015 `binding.go`), so an
+attachment has nowhere durable to live. Two new pieces plus a new seam are added,
+on the same principle as #6 (reference, never bytes).
+
+**(a) A `MediaStore` seam, mirroring `project.Store` / `layout.Store`.**
+Transport-independent and swappable, with a single default implementation:
+local disk at `~/.config/bento/projects/<projectId>/media/<id>.<ext>`.
+Later adapters (an encrypted store a la Mcloud, an S3-compatible remote) plug in
+behind the same interface; ADR-009 does not pick among them.
+
+| Method | Purpose |
+| --- | --- |
+| `Put(id, bytes, meta)` | Store one blob; `sizeBytes`/`mime` captured into the manifest |
+| `Get(id)` | Return the bytes or `not_found` |
+| `List()` | Return the manifest rows in insertion order |
+
+**(b) A non-secret `assets` section in the project file.** Each row is metadata
+plus a reference, **never the bytes**:
+
+```
+"assets": [
+  { "id": "m1", "kind": "image|file", "mime": "image/png",
+    "sizeBytes": 4096, "name": "hero.png", "createdAt": "<ts>",
+    "ref": "<media-store id>" }
+]
+```
+
+**(c) A small `src` scheme for the `image` component.** `src` resolves in this
+order: 1) an `asset://<id>` reference → looked up in `assets`, then fetched by
+`MediaStore`; 2) a `field` binding → still a literal/key, for record-supplied
+URLs; 3) a bare value → treated as an external URL/relative path. Both the Go
+core (preview, CLI) and the Vue client (`web/src/services/media.ts`) must
+resolve the scheme identically (ADR-006 typed contract).
+
+- Alternative A: embed bytes as a base64 data-URI inline in the project JSON.
+  Rejected: blows up the diffable artifact, breaks determinism (#8), and ties
+  portability to the container.
+- Alternative B: store blobs inside the app's own SQLite as `BLOB`.
+  Rejected: same reason as #6 — couples a portable project to one engine and
+  risks destructive writes to user data.
+- Alternative C: a companion `attachment` component (a list of asset refs)
+  alongside the single `image` component. **Deferred** to a later phase; the
+  `src` scheme above is enough to render `image` and unblocks Phase 6 forms.
+
 ## Consequences
 
 ### Positive
@@ -147,6 +194,9 @@ scope.
   with none set gets a connect-time error, not silent failure.
 - The file format is one JSON document; large asset sets would need the
   directory-bundle alternative (#1, Alternative A).
+- The default `MediaStore` is local disk, so a project that *references* assets
+  is not self-contained until the media directory is exported alongside it;
+  export/import (Phase 8) must carry that directory too.
 
 ### Risks
 - An external keyring is platform-dependent; the env/sidecar fallbacks keep the
@@ -160,6 +210,9 @@ scope.
 - Authentication and the permission model → Phase 9.
 - Engine selection and capabilities → ADR-004 / ADR-007 / ADR-013.
 - Layout document schema and versioning → ADR-003 / ADR-015.
+- Non-default `MediaStore` adapters (encrypted / remote) and a dedicated
+  `attachment` component → later phases; the `asset://` scheme lets both land
+  without changing the project format.
 
 ## Reconsideration conditions
 - Assets become first-class (images, templates) → revisit #1 (directory bundle).
@@ -180,3 +233,8 @@ scope.
 - `internal/cli` — `bento project open|save` for GUI/CLI parity (ADR-011).
 - `web/src/service.ts` — typed `project.open|save` contracts mirroring the CLI.
 - `scripts/scan_secrets.sh` — verify a saved project stays scrubbed.
+- `internal/media` — the `MediaStore` seam plus the local-disk implementation.
+- `internal/app` / `internal/cli` — `asset list|get` services and the `assets`
+  section writer/reader on save/open, for parity with `database.connect`.
+- `web/src/services/media.ts` — `asset://`/`field`/bare-value resolution for
+  `ImageNode.vue`, sharing the typed contract with the Go path.
