@@ -42,6 +42,12 @@ export interface Project {
   ID: string
   Name: string
   CreatedAt: string
+  Path?: string
+  FormatVersion?: number
+  ReadOnly?: boolean
+  Dirty?: boolean
+  Layouts?: number
+  Assets?: number
 }
 
 export interface UIControl {

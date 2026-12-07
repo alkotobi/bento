@@ -224,9 +224,9 @@ Status: The designer UI is implemented on top of the layout engine and the
 shared persistence services (ADR-015, ADR-016, ADR-017). The palette,
 drag/drop with optional grid snapping, property and binding editing, and
 undo/redo live in the Vue client and produce ordinary versioned layout
-documents. Storage remains in-memory until the project file format (ADR-009) is
-accepted; resize, preview mode, and save/load are wired through the shared
-services.
+documents. Storage remains in-memory until the durable project store (ADR-009,
+accepted) is implemented; resize, preview mode, and save/load are wired through
+the shared services.
 
 Objective: Allow users to create interfaces visually.
 

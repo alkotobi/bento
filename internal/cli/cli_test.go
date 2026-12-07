@@ -80,7 +80,7 @@ func TestHumanListIsReadable(t *testing.T) {
 	if code := r.Run(context.Background(), []string{"project", "list"}); code != 0 {
 		t.Fatalf("list exit code = %d", code)
 	}
-	if got := stdout.String(); !strings.Contains(got, "p1") || !strings.Contains(got, "Alpha") {
+	if got := stdout.String(); !strings.Contains(got, "Alpha") {
 		t.Fatalf("human list = %q", got)
 	}
 }

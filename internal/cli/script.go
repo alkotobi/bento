@@ -45,3 +45,11 @@ func (r *Runner) scriptUsageError(jsonOutput bool, message string) bool {
 	r.usage(jsonOutput, message)
 	return false
 }
+
+func (r *Runner) fileReadFailure(jsonOutput bool, action string, err error) int {
+	if jsonOutput {
+		return r.transportFailure(jsonOutput, fmt.Errorf("%s: %w", action, err))
+	}
+	fmt.Fprintf(r.stderr, "error: %s: %v\n", action, err)
+	return 1
+}

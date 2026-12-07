@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"bento/core/protocol"
-	"bento/internal/project"
 	"bento/internal/transport"
 )
 
@@ -50,6 +49,9 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 	if positional[0] == "layout" {
 		return r.runLayout(ctx, positional, jsonOutput)
 	}
+	if positional[0] == "asset" {
+		return r.runAsset(ctx, positional, jsonOutput)
+	}
 	if positional[0] != "project" || len(positional) < 2 {
 		return r.usage(jsonOutput, "unknown command")
 	}
@@ -65,6 +67,31 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 			return r.usage(jsonOutput, "project create requires a name")
 		}
 		return r.projectCreate(ctx, strings.TrimSpace(strings.Join(positional[2:], " ")), jsonOutput)
+	case "status":
+		if len(positional) != 2 {
+			return r.usage(jsonOutput, "project status takes no arguments")
+		}
+		return r.callService(ctx, "project.status", nil, jsonOutput)
+	case "open":
+		if len(positional) != 3 {
+			return r.usage(jsonOutput, "project open requires a path")
+		}
+		return r.callService(ctx, "project.open", map[string]any{"path": positional[2]}, jsonOutput)
+	case "save":
+		if len(positional) != 2 {
+			return r.usage(jsonOutput, "project save takes no arguments")
+		}
+		return r.callService(ctx, "project.save", nil, jsonOutput)
+	case "save-as":
+		if len(positional) != 3 {
+			return r.usage(jsonOutput, "project save-as requires a path")
+		}
+		return r.callService(ctx, "project.saveAs", map[string]any{"path": positional[2]}, jsonOutput)
+	case "close":
+		if len(positional) != 2 {
+			return r.usage(jsonOutput, "project close takes no arguments")
+		}
+		return r.callService(ctx, "project.close", nil, jsonOutput)
 	default:
 		return r.usage(jsonOutput, "unknown project command")
 	}
@@ -175,12 +202,11 @@ func (r *Runner) projectCreate(ctx context.Context, name string, jsonOutput bool
 		fmt.Fprintf(r.stderr, "error: %s (%s)\n", resp.Error, resp.Code)
 		return 1
 	}
-	created, ok := projectFromResult(resp.Result)
-	if !ok {
-		fmt.Fprintln(r.stderr, "error: invalid project.create result")
-		return 1
+	nameOut, _ := projectNameFromResult(resp.Result)
+	if nameOut == "" {
+		nameOut = name
 	}
-	fmt.Fprintf(r.stdout, "created %s %s\n", created.ID, created.Name)
+	fmt.Fprintf(r.stdout, "created %s\n", nameOut)
 	return 0
 }
 
@@ -200,13 +226,13 @@ func (r *Runner) projectList(ctx context.Context, jsonOutput bool) int {
 		fmt.Fprintf(r.stderr, "error: %s (%s)\n", resp.Error, resp.Code)
 		return 1
 	}
-	projects, err := projectsFromResult(resp.Result)
+	names, err := projectNamesFromResult(resp.Result)
 	if err != nil {
 		fmt.Fprintf(r.stderr, "error: invalid project.list result: %v\n", err)
 		return 1
 	}
-	for _, p := range projects {
-		fmt.Fprintf(r.stdout, "%s\t%s\n", p.ID, p.Name)
+	for _, p := range names {
+		fmt.Fprintln(r.stdout, p)
 	}
 	return 0
 }
@@ -231,7 +257,7 @@ func (r *Runner) usage(jsonOutput bool, message string) int {
 		resp := protocol.NewFail("", "invalid_request", message)
 		_ = r.writeJSON(resp)
 	} else {
-		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name]; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json>; bento script run <source>|--file <path>; bento layout components | layout validate <json|file> | layout render <json|file> [--width N] [--data <json>] | layout save <json|file> [--id ID] | layout get|delete <id> | layout list; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
+		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name]|status|open <path>|save|save-as <path>|close; bento asset list|put <file>|get <id>|delete <id>; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json>; bento script run <source>|--file <path>; bento layout components | layout validate <json|file> | layout render <json|file> [--width N] [--data <json>] | layout save <json|file> [--id ID] | layout get|delete <id> | layout list; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
 	}
 	return 1
 }
@@ -246,26 +272,34 @@ func (r *Runner) writeJSON(resp protocol.Response) int {
 	return 0
 }
 
-func projectFromResult(result any) (project.Project, bool) {
+func projectNameFromResult(result any) (string, bool) {
 	data, err := json.Marshal(result)
 	if err != nil {
-		return project.Project{}, false
+		return "", false
 	}
-	var p project.Project
+	var p struct {
+		Name string `json:"name"`
+	}
 	if err := json.Unmarshal(data, &p); err != nil {
-		return project.Project{}, false
+		return "", false
 	}
-	return p, p.ID != ""
+	return p.Name, p.Name != ""
 }
 
-func projectsFromResult(result any) ([]project.Project, error) {
+func projectNamesFromResult(result any) ([]string, error) {
 	data, err := json.Marshal(result)
 	if err != nil {
 		return nil, err
 	}
-	var projects []project.Project
-	if err := json.Unmarshal(data, &projects); err != nil {
+	var items []struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(data, &items); err != nil {
 		return nil, err
 	}
-	return projects, nil
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		out = append(out, item.Name)
+	}
+	return out, nil
 }

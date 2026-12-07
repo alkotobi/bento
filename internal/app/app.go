@@ -26,14 +26,16 @@ const defaultEngine = "sqlite"
 type App struct {
 	// log receives structured diagnostics.
 	log logx.Logger
-	// store is the project store the services operate on.
-	store project.Store
+	// projects owns the active project lifecycle and durable bundle state.
+	projects *project.Manager
 	// providers maps engine names to database providers (engine injection).
 	providers *database.Registry
 	// layouts is the component registry layout services validate and render against.
 	layouts *layout.Registry
-	// layoutStore persists validated layouts for the designer and CLI (ADR-016).
+	// layoutStore persists validated layouts for the active project.
 	layoutStore layout.Store
+	// secrets resolves dsnRef values for database connections.
+	secrets project.SecretStore
 	// d routes request methods to handlers.
 	d      *transport.Dispatcher
 	uiMu   sync.Mutex
@@ -80,14 +82,16 @@ func NewWithProviders(clock project.Clock, log logx.Logger, providers *database.
 	if providers == nil {
 		providers = DefaultProviders()
 	}
+	mgr := project.NewManager(clock)
 	a := &App{
 		log:       log,
-		store:     project.NewMemoryStore(clock),
+		projects:  mgr,
 		providers: providers,
 		layouts:   layout.NewDefaultRegistry(),
+		secrets:   project.DefaultSecretStore(),
 		d:         transport.NewWithLogger(log),
 	}
-	a.layoutStore = layout.NewMemoryStore(a.layouts)
+	a.layoutStore = mgr.LayoutStore(a.layouts)
 	a.register()
 	return a
 }
@@ -107,6 +111,15 @@ func (a *App) register() {
 	_ = a.d.Register("system.ping", a.handlePing)
 	_ = a.d.Register("project.create", a.handleProjectCreate)
 	_ = a.d.Register("project.list", a.handleProjectList)
+	_ = a.d.Register("project.status", a.handleProjectStatus)
+	_ = a.d.Register("project.open", a.handleProjectOpen)
+	_ = a.d.Register("project.save", a.handleProjectSave)
+	_ = a.d.Register("project.saveAs", a.handleProjectSaveAs)
+	_ = a.d.Register("project.close", a.handleProjectClose)
+	_ = a.d.Register("asset.put", a.handleAssetPut)
+	_ = a.d.Register("asset.get", a.handleAssetGet)
+	_ = a.d.Register("asset.list", a.handleAssetList)
+	_ = a.d.Register("asset.delete", a.handleAssetDelete)
 	_ = a.d.Register("ui.inspect", a.handleUIInspect)
 	_ = a.d.Register("ui.control", a.handleUIControl)
 	_ = a.d.Register("database.connect", a.handleDatabaseConnect)
@@ -132,6 +145,7 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	var params struct {
 		Engine      string `json:"engine"`
 		DSN         string `json:"dsn"`
+		DSNRef      string `json:"dsnRef"`
 		Mode        string `json:"mode"`
 		AllowWrites bool   `json:"allowWrites"`
 	}
@@ -151,12 +165,20 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	if engine == "" {
 		engine = defaultEngine
 	}
+	dsn := params.DSN
+	if strings.TrimSpace(params.DSNRef) != "" {
+		resolved, err := a.secrets.Resolve(ctx, params.DSNRef)
+		if err != nil {
+			return nil, err
+		}
+		dsn = resolved
+	}
 	provider, err := a.providers.Get(engine)
 	if err != nil {
 		return nil, err
 	}
 	connection, err := provider.Open(ctx, database.Config{
-		DSN: params.DSN, Mode: mode, AllowWrites: params.AllowWrites,
+		DSN: dsn, Mode: mode, AllowWrites: params.AllowWrites,
 	})
 	if err != nil {
 		return nil, err
@@ -170,7 +192,7 @@ func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (
 	}
 	return map[string]any{
 		"engine":       provider.Name(),
-		"dsn":          params.DSN,
+		"dsn":          dsn,
 		"mode":         databaseModeName(mode),
 		"capabilities": connection.Capabilities(),
 	}, nil
@@ -300,8 +322,11 @@ func (a *App) handleDatabaseTransaction(ctx context.Context, req protocol.Reques
 
 // handleUIInspect returns the project screen, controls, and current state.
 func (a *App) handleUIInspect(ctx context.Context, _ protocol.Request) (any, error) {
-	projects, err := a.store.List(ctx)
-	if err != nil {
+	info, err := a.projects.Status(ctx)
+	projects := []project.Info{}
+	if err == nil {
+		projects = []project.Info{info}
+	} else if !apperr.Is(err, apperr.ErrNotFound) {
 		return nil, err
 	}
 	a.uiMu.Lock()
@@ -341,7 +366,7 @@ func (a *App) handleUIControl(ctx context.Context, req protocol.Request) (any, e
 		a.uiMu.Lock()
 		name := a.uiName
 		a.uiMu.Unlock()
-		created, err := a.store.Create(ctx, name)
+		created, err := a.projects.Create(ctx, name)
 		if err != nil {
 			return nil, err
 		}
@@ -360,27 +385,6 @@ func (a *App) handlePing(_ context.Context, _ protocol.Request) (any, error) {
 }
 
 // handleProjectCreate decodes a {name} param and stores a new project.
-func (a *App) handleProjectCreate(ctx context.Context, req protocol.Request) (any, error) {
-	var p struct {
-		Name string `json:"name"`
-	}
-	if err := decode(req.Params, &p); err != nil {
-		return nil, err
-	}
-	created, err := a.store.Create(ctx, p.Name)
-	if err != nil {
-		return nil, err
-	}
-	a.uiMu.Lock()
-	a.uiName = ""
-	a.uiMu.Unlock()
-	return created, nil
-}
-
-// handleProjectList returns all stored projects in creation order.
-func (a *App) handleProjectList(ctx context.Context, _ protocol.Request) (any, error) {
-	return a.store.List(ctx)
-}
 
 // decode JSON-decodes request params of any supported shape (a Go value from the
 // in-memory transport or a map from a wire transport) into out. A nil param

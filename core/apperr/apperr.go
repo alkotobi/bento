@@ -20,6 +20,18 @@ var (
 	ErrNotFound = errors.New("bento: not found")
 	// ErrPermission indicates the caller may not perform the operation.
 	ErrPermission = errors.New("bento: permission denied")
+	// ErrReadOnly indicates the active project is open read-only.
+	ErrReadOnly = errors.New("bento: read only")
+	// ErrUnsavedChanges indicates an operation would replace a dirty project.
+	ErrUnsavedChanges = errors.New("bento: unsaved changes")
+	// ErrUnsupportedFormat indicates a bundle format version is unknown/newer.
+	ErrUnsupportedFormat = errors.New("bento: unsupported format version")
+	// ErrMigrationFailed indicates a bundle format migration step failed.
+	ErrMigrationFailed = errors.New("bento: migration failed")
+	// ErrMediaNotFound indicates a referenced media/asset blob is missing.
+	ErrMediaNotFound = errors.New("bento: media not found")
+	// ErrCredentialUnavailable indicates a referenced keyring secret is missing.
+	ErrCredentialUnavailable = errors.New("bento: credential unavailable")
 	// ErrInternal indicates an unexpected core failure.
 	ErrInternal = errors.New("bento: internal error")
 )
@@ -27,10 +39,15 @@ var (
 // codeMap is the sentinel-to-stable-code table the dispatcher reports to the
 // frontend. Add new codes here, never by special-casing in a service.
 var codeMap = map[error]string{
-	ErrInvalidRequest: "invalid_request",
-	ErrNotFound:       "not_found",
-	ErrPermission:     "permission_denied",
-	ErrInternal:       "internal",
+	ErrInvalidRequest:        "invalid_request",
+	ErrNotFound:              "not_found",
+	ErrPermission:            "permission_denied",
+	ErrReadOnly:              "read_only",
+	ErrUnsupportedFormat:     "unsupported_format_version",
+	ErrMigrationFailed:       "migration_failed",
+	ErrMediaNotFound:         "media_not_found",
+	ErrCredentialUnavailable: "credential_unavailable",
+	ErrInternal:              "internal",
 }
 
 // codeDefault is the fallback reported for a non-nil error matching no sentinel.

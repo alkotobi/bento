@@ -14,7 +14,13 @@ func TestCodeKnown(t *testing.T) {
 		{ErrInvalidRequest, "invalid_request"},
 		{ErrNotFound, "not_found"},
 		{ErrPermission, "permission_denied"},
+		{ErrReadOnly, "read_only"},
+		{ErrUnsupportedFormat, "unsupported_format_version"},
+		{ErrMigrationFailed, "migration_failed"},
+		{ErrMediaNotFound, "media_not_found"},
+		{ErrCredentialUnavailable, "credential_unavailable"},
 		{Wrap(ErrNotFound, "no such table", nil), "not_found"},
+		{Wrap(ErrReadOnly, "save read-only project", nil), "read_only"},
 		{Wrap(ErrPermission, "connection closed", nil), "permission_denied"},
 		{Wrap(ErrPermission, "connection closed", errors.New("socket err")), "permission_denied"},
 	}

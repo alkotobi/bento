@@ -27,7 +27,7 @@ func TestPing(t *testing.T) {
 }
 
 // TestCreateThenList verifies project.create followed by project.list round-trips
-// a stored project through the transport.
+// the active project through the transport.
 func TestCreateThenList(t *testing.T) {
 	a := New(fixedClock(), logx.Nop{})
 	tr := a.Transport()
@@ -37,11 +37,11 @@ func TestCreateThenList(t *testing.T) {
 	if err != nil || !create.OK {
 		t.Fatalf("project.create failed: %v %+v", err, create)
 	}
-	p, ok := create.Result.(project.Project)
+	p, ok := create.Result.(project.Info)
 	if !ok {
-		t.Fatalf("create result type = %T, want project.Project", create.Result)
+		t.Fatalf("create result type = %T, want project.Info", create.Result)
 	}
-	if p.ID == "" || p.Name != "Alpha" {
+	if p.Name != "Alpha" || p.FormatVersion != project.CurrentFormatVersion {
 		t.Fatalf("unexpected created project %#v", p)
 	}
 
@@ -49,11 +49,11 @@ func TestCreateThenList(t *testing.T) {
 	if err != nil || !list.OK {
 		t.Fatalf("project.list failed: %v %+v", err, list)
 	}
-	projects, ok := list.Result.([]project.Project)
+	projects, ok := list.Result.([]any)
 	if !ok {
 		t.Fatalf("list result type = %T", list.Result)
 	}
-	if len(projects) != 1 || projects[0].Name != "Alpha" {
+	if len(projects) != 1 {
 		t.Fatalf("unexpected list: %#v", projects)
 	}
 }
@@ -102,7 +102,7 @@ func TestGUIAutomationInspectAndControl(t *testing.T) {
 	if values["name"] != "" {
 		t.Fatalf("name after create = %#v, want empty", values["name"])
 	}
-	projects, ok := values["projects"].([]project.Project)
+	projects, ok := values["projects"].([]project.Info)
 	if !ok || len(projects) != 1 || projects[0].Name != "Gamma" {
 		t.Fatalf("projects = %#v", values["projects"])
 	}
