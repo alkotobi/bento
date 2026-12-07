@@ -167,6 +167,14 @@ The designer and runtime must use the same rendering engine.
 
 Never store generated HTML as the authoritative layout format.
 
+The canonical model lives in Go (`internal/layout`): it validates documents,
+resolves data bindings, applies responsive overrides for a target width, and
+produces a `RenderModel`. The Vue client renders that model with a custom
+component registry instead of interpreting raw layout JSON at runtime. The same
+path is exposed through the `layout.components`, `layout.validate`, and
+`layout.resolve` services, and through the `bento layout` CLI commands. See
+ADR-015 for the model, versioning, and registry contracts.
+
 ## 9. Responsive design
 
 The layout model must support:
@@ -176,6 +184,13 @@ The layout model must support:
 
 Responsive behavior should be part of the layout definition,
 not added as an afterthought.
+
+Breakpoints are named width ranges declared on the layout. The default ranges are
+mobile (0-767), tablet (768-1023), and desktop (1024 and up, unbounded); a
+document may override them, but custom ranges must cover the width axis
+contiguously from zero. Components may override their rectangle and visibility
+per breakpoint, and the backend resolves the effective geometry before the
+renderer sees it.
 
 ## 10. Deployment strategy
 

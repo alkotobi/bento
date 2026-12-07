@@ -29,6 +29,7 @@
   | ADR-012 | JavaScript scripting and RAD extensibility | Accepted |
   | ADR-013 | MySQL as the second database provider     | Accepted |
   | ADR-014 | JavaScript scripting runtime and first slice | Accepted |
+  | ADR-015 | Layout engine and custom renderer        | Accepted |
   
   ## Current confirmed decisions
   
