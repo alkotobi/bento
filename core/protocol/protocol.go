@@ -27,7 +27,7 @@ type Request struct {
 }
 
 // Response is the transport-independent reply to a Request. On failure, Error is
-// a typed, human-readable description and Result is nil. Code is the stable, 
+// a typed, human-readable description and Result is nil. Code is the stable,
 // transport-safe classification (from core/apperr) carried alongside Error; it
 // is omitempty so the wire shape is unchanged for responses without a code.
 type Response struct {

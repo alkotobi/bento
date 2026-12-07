@@ -8,7 +8,7 @@ import (
 // TestCodeKnown covers each mapped sentinel and the wrapping path.
 func TestCodeKnown(t *testing.T) {
 	cases := []struct {
-		err error
+		err  error
 		code string
 	}{
 		{ErrInvalidRequest, "invalid_request"},
