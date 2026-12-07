@@ -55,6 +55,7 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 	if positional[0] != "project" || len(positional) < 2 {
 		return r.usage(jsonOutput, "unknown command")
 	}
+	positional, force := stripForce(positional)
 
 	switch positional[1] {
 	case "list":
@@ -66,7 +67,7 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 		if len(positional) < 3 {
 			return r.usage(jsonOutput, "project create requires a name")
 		}
-		return r.projectCreate(ctx, strings.TrimSpace(strings.Join(positional[2:], " ")), jsonOutput)
+		return r.projectCreate(ctx, strings.TrimSpace(strings.Join(positional[2:], " ")), force, jsonOutput)
 	case "status":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "project status takes no arguments")
@@ -76,7 +77,7 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 		if len(positional) != 3 {
 			return r.usage(jsonOutput, "project open requires a path")
 		}
-		return r.callService(ctx, "project.open", map[string]any{"path": positional[2]}, jsonOutput)
+		return r.callService(ctx, "project.open", map[string]any{"path": positional[2], "force": force}, jsonOutput)
 	case "save":
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "project save takes no arguments")
@@ -91,10 +92,27 @@ func (r *Runner) Run(ctx context.Context, args []string) int {
 		if len(positional) != 2 {
 			return r.usage(jsonOutput, "project close takes no arguments")
 		}
-		return r.callService(ctx, "project.close", nil, jsonOutput)
+		return r.callService(ctx, "project.close", map[string]any{"force": force}, jsonOutput)
+	case "connections":
+		return r.runProjectConnections(ctx, positional[2:], jsonOutput)
 	default:
 		return r.usage(jsonOutput, "unknown project command")
 	}
+}
+
+// stripForce removes every --force token from args and reports whether one was
+// present, so lifecycle commands can opt into discarding unsaved changes.
+func stripForce(args []string) ([]string, bool) {
+	force := false
+	out := make([]string, 0, len(args))
+	for _, arg := range args {
+		if arg == "--force" {
+			force = true
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out, force
 }
 
 func stripOptions(args []string) (bool, string, []string) {
@@ -186,8 +204,8 @@ func (r *Runner) runUI(ctx context.Context, positional []string, jsonOutput bool
 	}
 }
 
-func (r *Runner) projectCreate(ctx context.Context, name string, jsonOutput bool) int {
-	resp, err := r.call(ctx, "project.create", map[string]any{"name": name})
+func (r *Runner) projectCreate(ctx context.Context, name string, force, jsonOutput bool) int {
+	resp, err := r.call(ctx, "project.create", map[string]any{"name": name, "force": force})
 	if err != nil {
 		return r.transportFailure(jsonOutput, err)
 	}
@@ -257,7 +275,7 @@ func (r *Runner) usage(jsonOutput bool, message string) int {
 		resp := protocol.NewFail("", "invalid_request", message)
 		_ = r.writeJSON(resp)
 	} else {
-		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name]|status|open <path>|save|save-as <path>|close; bento asset list|put <file>|get <id>|delete <id>; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json>; bento script run <source>|--file <path>; bento layout components | layout validate <json|file> | layout render <json|file> [--width N] [--data <json>] | layout save <json|file> [--id ID] | layout get|delete <id> | layout list; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
+		fmt.Fprintf(r.stderr, "error: %s\nusage: bento project list|create [name] [--force]|status|open <path> [--force]|save|save-as <path>|close [--force]|connections list|save <name>|delete <name>|connect <name>; bento asset list|put <file>|get <id>|delete <id>; bento database connect <dsn> [--engine name] [--mode managed|external] [--allow-writes] | close | engines | schema | records list|insert|update|delete | transaction <json>; bento script run <source>|--file <path>; bento layout components | layout validate <json|file> | layout render <json|file> [--width N] [--data <json>] | layout save <json|file> [--id ID] | layout get|delete <id> | layout list; bento ui inspect|control [id] [value] [--server URL] [--json]\n", message)
 	}
 	return 1
 }

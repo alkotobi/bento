@@ -64,8 +64,10 @@ The CLI additionally connects to a running GUI session to:
 The GUI owns rendering and presentation. The CLI's GUI-control commands use an
 explicit frontend automation contract; they do not duplicate business logic or
 depend on coordinates, labels alone, or private component internals. The initial
-project workflow exposes `project list`, `project create`, `ui inspect`, and
-`ui control` CLI operations. The development GUI uses the local HTTP bridge
+project workflow exposes `project list`, `project create`, `project status`,
+`project open`, `project save`, `project save-as`, `project close`, saved
+connections (`project connections ...`), `ui inspect`, and `ui control` CLI
+operations. The development GUI uses the local HTTP bridge
 recorded in ADR-006. NativeView process discovery and its production GUI-control
 transport remain to be implemented.
 
@@ -176,8 +178,8 @@ path is exposed through the `layout.components`, `layout.validate`, and
 ADR-015 for the model, versioning, and registry contracts.
 
 Validated layouts are persisted through `layout.save|get|list|delete`, backed by
-an in-memory `layout.Store` until the durable project store (ADR-016, ADR-009) is
-implemented. Storage sits behind the same transport-independent service boundary,
+the active project's durable bundle (ADR-009) via the `layout.Store` seam
+(ADR-016). Storage sits behind the same transport-independent service boundary,
 so the designer and CLI save and reopen layouts the same way.
 
 ## 9. Responsive design

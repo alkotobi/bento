@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   ProjectService,
+  type ConnectionConfig,
   type DatabaseCapabilities,
   type DatabaseColumn,
   type DatabaseEngine,
@@ -18,6 +19,10 @@ const error = ref('')
 const dsn = ref(':memory:')
 const engine = ref('sqlite')
 const engines = ref<DatabaseEngine[]>([])
+const connections = ref<ConnectionConfig[]>([])
+const newConnectionName = ref('')
+const newConnectionRef = ref('')
+const newConnectionMode = ref('managed')
 const capabilities = ref<DatabaseCapabilities | null>(null)
 const tables = ref<DatabaseTable[]>([])
 const result = ref<DatabaseResultSet | null>(null)
@@ -45,7 +50,10 @@ function resetRecordState() {
   pending.value = []
 }
 
-onMounted(loadEngines)
+onMounted(() => {
+  loadEngines()
+  loadConnections()
+})
 
 // loadEngines discovers the registered engines for the connect field. Discovery
 // is optional: a failure leaves the field as a free-text engine name.
@@ -58,6 +66,62 @@ async function loadEngines() {
     }
   } catch {
     engines.value = []
+  }
+}
+
+// loadConnections lists saved non-secret connection configs. Failures are
+// non-fatal: the inline DSN connect form remains available.
+async function loadConnections() {
+  try {
+    const saved = await props.service.listConnections()
+    connections.value = saved ?? []
+  } catch {
+    connections.value = []
+  }
+}
+
+async function connectSaved(connection: ConnectionConfig) {
+  error.value = ''
+  try {
+    const info = await props.service.connectConnection(connection.name)
+    capabilities.value = info.capabilities
+    if (!info.capabilities.transactions) {
+      batchMode.value = false
+      pending.value = []
+    }
+    await refreshSchema()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to connect using the saved connection')
+  }
+}
+
+async function saveConnection() {
+  error.value = ''
+  try {
+    if (!newConnectionName.value.trim()) {
+      throw new Error('Enter a connection name')
+    }
+    await props.service.saveConnection({
+      name: newConnectionName.value.trim(),
+      engine: engine.value,
+      mode: newConnectionMode.value,
+      dsnRef: newConnectionRef.value.trim(),
+    })
+    newConnectionName.value = ''
+    newConnectionRef.value = ''
+    await loadConnections()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to save connection')
+  }
+}
+
+async function deleteConnection(name: string) {
+  error.value = ''
+  try {
+    await props.service.deleteConnection(name)
+    await loadConnections()
+  } catch (cause) {
+    error.value = message(cause, 'Unable to delete connection')
   }
 }
 
@@ -253,6 +317,54 @@ function discardBatch() {
 <template>
   <section class="database-browser" data-control="database-browser">
     <h2>Database</h2>
+
+    <div v-if="connections.length > 0" class="saved-connections" data-control="saved-connections">
+      <h3>Saved connections</h3>
+      <ul>
+        <li v-for="connection in connections" :key="connection.name">
+          <span>{{ connection.name }}</span>
+          <span class="hint">{{ connection.engine }} · {{ connection.mode ?? 'managed' }}</span>
+          <button
+            type="button"
+            :data-control="`connection-connect-${connection.name}`"
+            @click="connectSaved(connection)"
+          >
+            Connect
+          </button>
+          <button
+            type="button"
+            :data-control="`connection-delete-${connection.name}`"
+            @click="deleteConnection(connection.name)"
+          >
+            Delete
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <form data-control="connection-save" @submit.prevent="saveConnection">
+      <h3>Save a connection</h3>
+      <div class="create-row">
+        <input
+          data-control="connection-name"
+          v-model="newConnectionName"
+          placeholder="Connection name"
+          autocomplete="off"
+        />
+        <input
+          data-control="connection-dsn-ref"
+          v-model="newConnectionRef"
+          placeholder="Keyring DSN reference"
+          autocomplete="off"
+        />
+        <select data-control="connection-mode" v-model="newConnectionMode">
+          <option value="managed">managed</option>
+          <option value="external">external</option>
+        </select>
+        <button type="submit">Save connection</button>
+      </div>
+    </form>
+
     <form data-control="database-connect" @submit.prevent="connect">
       <label for="database-engine">Engine</label>
       <div class="create-row">

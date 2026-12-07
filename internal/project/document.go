@@ -31,6 +31,8 @@ type Info struct {
 	Layouts int `json:"Layouts"`
 	// Assets is the number of stored asset metadata rows.
 	Assets int `json:"Assets"`
+	// Connections is the number of stored non-secret connection configs.
+	Connections int `json:"Connections"`
 	// CreatedAt is the project creation timestamp (RFC3339 UTC).
 	CreatedAt string `json:"CreatedAt,omitempty"`
 }
@@ -142,6 +144,20 @@ func (d *Document) validate() error {
 			return apperr.Wrap(apperr.ErrInvalidRequest, "duplicate asset id: "+a.ID, nil)
 		}
 		seenAssets[id] = true
+	}
+	seenConnections := map[string]bool{}
+	for _, c := range d.Connections {
+		name := strings.TrimSpace(c.Name)
+		if name == "" {
+			return apperr.Wrap(apperr.ErrInvalidRequest, "connection name is required", nil)
+		}
+		if seenConnections[name] {
+			return apperr.Wrap(apperr.ErrInvalidRequest, "duplicate connection name: "+name, nil)
+		}
+		seenConnections[name] = true
+		if strings.TrimSpace(c.Engine) == "" {
+			return apperr.Wrap(apperr.ErrInvalidRequest, "connection engine is required: "+name, nil)
+		}
 	}
 	return nil
 }

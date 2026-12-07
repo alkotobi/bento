@@ -18,6 +18,24 @@ export interface Transport {
   call(req: Request): Promise<Response>
 }
 
+// ServiceError carries the stable application error code alongside the message
+// so callers can react to typed failures such as unsaved_changes.
+export class ServiceError extends Error {
+  readonly code?: string
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.name = 'ServiceError'
+    this.code = code
+  }
+}
+
+function ensureOK(response: Response, fallback: string): void {
+  if (!response.ok) {
+    throw new ServiceError(response.error ?? fallback, response.code)
+  }
+}
+
 export class HttpTransport implements Transport {
   private readonly rpcUrl: string
 
@@ -48,6 +66,15 @@ export interface Project {
   Dirty?: boolean
   Layouts?: number
   Assets?: number
+  Connections?: number
+}
+
+export interface ConnectionConfig {
+  name: string
+  engine: string
+  mode?: string
+  allowWrites?: boolean
+  dsnRef?: string
 }
 
 export interface UIControl {
@@ -128,8 +155,9 @@ export interface DatabaseEngine {
 
 export interface DatabaseConnectInfo {
   engine: string
-  dsn: string
+  dsn?: string
   mode: string
+  connection?: string
   capabilities: DatabaseCapabilities
 }
 
@@ -255,12 +283,39 @@ export class ProjectService {
     return response.result as Project[]
   }
 
-  async create(name: string): Promise<Project> {
-    const response = await this.call('project.create', { name })
-    if (!response.ok) {
-      throw new Error(response.error ?? 'Unable to create project')
-    }
+  async create(name: string, force = false): Promise<Project> {
+    const response = await this.call('project.create', { name, force })
+    ensureOK(response, 'Unable to create project')
     return response.result as Project
+  }
+
+  async status(): Promise<Project> {
+    const response = await this.call('project.status')
+    ensureOK(response, 'Unable to read project status')
+    return response.result as Project
+  }
+
+  async open(path: string, force = false): Promise<Project> {
+    const response = await this.call('project.open', { path, force })
+    ensureOK(response, 'Unable to open project')
+    return response.result as Project
+  }
+
+  async save(): Promise<Project> {
+    const response = await this.call('project.save')
+    ensureOK(response, 'Unable to save project')
+    return response.result as Project
+  }
+
+  async saveAs(path: string): Promise<Project> {
+    const response = await this.call('project.saveAs', { path })
+    ensureOK(response, 'Unable to save project as')
+    return response.result as Project
+  }
+
+  async close(force = false): Promise<void> {
+    const response = await this.call('project.close', { force })
+    ensureOK(response, 'Unable to close project')
   }
 
   async inspect(): Promise<UISnapshot> {
@@ -276,6 +331,29 @@ export class ProjectService {
     if (!response.ok) {
       throw new Error(response.error ?? 'Unable to update project name')
     }
+  }
+
+  async listConnections(): Promise<ConnectionConfig[]> {
+    const response = await this.call('project.connections.list')
+    ensureOK(response, 'Unable to list saved connections')
+    return (response.result as { connections: ConnectionConfig[] }).connections
+  }
+
+  async saveConnection(config: ConnectionConfig): Promise<ConnectionConfig> {
+    const response = await this.call('project.connections.save', config)
+    ensureOK(response, 'Unable to save connection')
+    return response.result as ConnectionConfig
+  }
+
+  async deleteConnection(name: string): Promise<void> {
+    const response = await this.call('project.connections.delete', { name })
+    ensureOK(response, 'Unable to delete connection')
+  }
+
+  async connectConnection(name: string): Promise<DatabaseConnectInfo> {
+    const response = await this.call('project.connections.connect', { name })
+    ensureOK(response, 'Unable to connect using the saved connection')
+    return response.result as DatabaseConnectInfo
   }
 
   async connectDatabase(dsn: string, mode = 'managed', engine = 'sqlite'): Promise<DatabaseConnectInfo> {

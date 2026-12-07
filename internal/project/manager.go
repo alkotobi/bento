@@ -28,13 +28,15 @@ type activeProject struct {
 	dirty    bool
 }
 
-// NewManager creates a project manager with an active unsaved in-memory project.
+// NewManager creates a project manager with an active in-memory project. The
+// seed project starts clean so the first create/open/close does not prompt; a
+// project the user actually creates or edits is marked dirty.
 func NewManager(clock Clock) *Manager {
 	if clock == nil {
 		clock = FixedClock{T: time.Now().UTC()}
 	}
 	m := &Manager{clock: clock}
-	m.active = &activeProject{doc: newDocument("Untitled", clock.Now()), media: map[string][]byte{}, dirty: true}
+	m.active = &activeProject{doc: newDocument("Untitled", clock.Now()), media: map[string][]byte{}, dirty: false}
 	return m
 }
 
@@ -53,7 +55,7 @@ func (m *Manager) Create(ctx context.Context, name string) (Info, error) {
 	return m.CreateForce(ctx, name, true)
 }
 
-// CreateForce starts a new unsaved project; when force is false and the active project has unsaved changes it returns ErrInvalidRequest.
+// CreateForce starts a new unsaved project; when force is false and the active project has unsaved changes it returns ErrUnsavedChanges.
 func (m *Manager) CreateForce(_ context.Context, name string, force bool) (Info, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -202,7 +204,7 @@ func (m *Manager) confirmReplaceLocked(force bool) error {
 	if m.active == nil || !m.active.dirty || force {
 		return nil
 	}
-	return apperr.Wrap(apperr.ErrInvalidRequest, "active project has unsaved changes", nil)
+	return apperr.Wrap(apperr.ErrUnsavedChanges, "active project has unsaved changes", nil)
 }
 
 func (m *Manager) saveActiveLocked(path string) error {
@@ -275,6 +277,7 @@ func (a *activeProject) info() Info {
 		Dirty:         a.dirty,
 		Layouts:       len(a.doc.Layouts),
 		Assets:        len(a.doc.Assets),
+		Connections:   len(a.doc.Connections),
 		CreatedAt:     a.doc.CreatedAt,
 	}
 }

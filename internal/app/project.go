@@ -10,12 +10,13 @@ import (
 
 func (a *App) handleProjectCreate(ctx context.Context, req protocol.Request) (any, error) {
 	var params struct {
-		Name string `json:"name"`
+		Name  string `json:"name"`
+		Force bool   `json:"force"`
 	}
 	if err := decode(req.Params, &params); err != nil {
 		return nil, err
 	}
-	info, err := a.projects.Create(ctx, params.Name)
+	info, err := a.projects.CreateForce(ctx, params.Name, params.Force)
 	if err != nil {
 		return nil, err
 	}
@@ -39,12 +40,13 @@ func (a *App) handleProjectStatus(ctx context.Context, _ protocol.Request) (any,
 
 func (a *App) handleProjectOpen(ctx context.Context, req protocol.Request) (any, error) {
 	var params struct {
-		Path string `json:"path"`
+		Path  string `json:"path"`
+		Force bool   `json:"force"`
 	}
 	if err := decode(req.Params, &params); err != nil {
 		return nil, err
 	}
-	return a.projects.Open(ctx, params.Path)
+	return a.projects.OpenForce(ctx, params.Path, params.Force)
 }
 
 func (a *App) handleProjectSave(ctx context.Context, _ protocol.Request) (any, error) {
@@ -61,8 +63,14 @@ func (a *App) handleProjectSaveAs(ctx context.Context, req protocol.Request) (an
 	return a.projects.SaveAs(ctx, params.Path)
 }
 
-func (a *App) handleProjectClose(ctx context.Context, _ protocol.Request) (any, error) {
-	if err := a.projects.Close(ctx); err != nil {
+func (a *App) handleProjectClose(ctx context.Context, req protocol.Request) (any, error) {
+	var params struct {
+		Force bool `json:"force"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	if err := a.projects.CloseForce(ctx, params.Force); err != nil {
 		return nil, err
 	}
 	return map[string]bool{"closed": true}, nil

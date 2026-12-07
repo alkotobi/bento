@@ -414,4 +414,131 @@ describe('project shell', () => {
     expect((input.element as HTMLInputElement).value).toBe('Typing')
     vi.useRealTimers()
   })
+
+  it('opens, saves, saves-as, and closes a project with dirty-change prompts', async () => {
+    const calls: { method: string, params: unknown }[] = []
+    let listed: Record<string, unknown>[] = []
+    const ok = (req: { id: string }, result: unknown) => ({ version: 1, id: req.id, ok: true, result })
+    const saveTouched = { version: 1, id: '', ok: false, error: 'active project has unsaved changes', code: 'unsaved_changes' }
+    const transport: Transport = {
+      async call(req) {
+        calls.push({ method: req.method, params: req.params })
+        const params = (req.params ?? {}) as { path?: string, force?: boolean }
+        if (req.method === 'project.list') {
+          return ok(req, listed)
+        }
+        if (req.method === 'ui.inspect') {
+          return ok(req, { screen: 'project', controls: [], state: { name: '', projects: [] } })
+        }
+        if (req.method === 'project.open') {
+          if (!params.force) {
+            return { ...saveTouched, id: req.id }
+          }
+          listed = [{ ID: 'p1', Name: 'Demo', CreatedAt: '2026-12-08T00:00:00Z', Path: params.path, FormatVersion: 1, Dirty: false, Layouts: 0, Assets: 0 }]
+          return ok(req, listed[0])
+        }
+        if (req.method === 'project.save') {
+          return ok(req, listed[0] ?? { ID: 'p1', Name: 'Demo' })
+        }
+        if (req.method === 'project.saveAs') {
+          listed = [{ ...(listed[0] ?? { ID: 'p1', Name: 'Demo' }), Path: params.path }]
+          return ok(req, listed[0])
+        }
+        if (req.method === 'project.close') {
+          if (!params.force) {
+            return { ...saveTouched, id: req.id }
+          }
+          listed = []
+          return ok(req, { closed: true })
+        }
+        return ok(req, {})
+      },
+    }
+
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+
+    await wrapper.find('[data-control="project-open-path"]').setValue('/tmp/demo.bento')
+    await wrapper.find('[data-control="project-open-form"]').trigger('submit')
+    await flushPromises()
+    const opens = calls.filter((call) => call.method === 'project.open')
+    expect(opens).toHaveLength(2)
+    expect((opens[1].params as { force: boolean }).force).toBe(true)
+    expect(wrapper.text()).toContain('Demo')
+    expect(wrapper.find('[data-control="project-notice"]').text()).toContain('Opened')
+
+    await wrapper.find('[data-control="project-save"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((call) => call.method === 'project.save')).toBe(true)
+
+    await wrapper.find('[data-control="project-save-as-path"]').setValue('/tmp/copy.bento')
+    await wrapper.find('[data-control="project-save-as-form"]').trigger('submit')
+    await flushPromises()
+    expect(calls.some((call) => call.method === 'project.saveAs')).toBe(true)
+
+    await wrapper.find('[data-control="project-close"]').trigger('click')
+    await flushPromises()
+    const closes = calls.filter((call) => call.method === 'project.close')
+    expect(closes).toHaveLength(2)
+    expect((closes[1].params as { force: boolean }).force).toBe(true)
+
+    vi.unstubAllGlobals()
+  })
+
+  it('connects to a saved connection by dsnRef without sending the DSN', async () => {
+    const calls: string[] = []
+    let savedConnection: Record<string, unknown> | null = null
+    let connectedName = ''
+    const capabilities = { transactions: true, parameterizedQueries: true, schemaEvolution: true }
+    const ok = (req: { id: string }, result: unknown) => ({ version: 1, id: req.id, ok: true, result })
+    const transport: Transport = {
+      async call(req) {
+        calls.push(req.method)
+        if (req.method === 'project.list') {
+          return ok(req, [])
+        }
+        if (req.method === 'ui.inspect') {
+          return ok(req, { screen: 'project', controls: [], state: { name: '', projects: [] } })
+        }
+        if (req.method === 'database.engines') {
+          return ok(req, { engines: [{ name: 'sqlite', capabilities }] })
+        }
+        if (req.method === 'project.connections.list') {
+          return ok(req, { connections: savedConnection ? [savedConnection] : [] })
+        }
+        if (req.method === 'project.connections.save') {
+          const params = req.params as { name: string, engine: string, mode: string, dsnRef: string }
+          savedConnection = { name: params.name, engine: params.engine, mode: params.mode, dsnRef: params.dsnRef }
+          return ok(req, savedConnection)
+        }
+        if (req.method === 'project.connections.connect') {
+          connectedName = (req.params as { name: string }).name
+          return ok(req, { engine: 'sqlite', connection: connectedName, mode: 'managed', capabilities })
+        }
+        if (req.method === 'database.schema') {
+          return ok(req, { Tables: [{ Name: 'people', Columns: [{ Name: 'id', Type: 'INTEGER', Nullable: false, PrimaryKey: true, Ordinal: 0 }] }] })
+        }
+        return ok(req, {})
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+
+    await wrapper.find('[data-control="connection-name"]').setValue('local')
+    await wrapper.find('[data-control="connection-dsn-ref"]').setValue('local-ref')
+    await wrapper.find('[data-control="connection-save"]').trigger('submit')
+    await flushPromises()
+    expect(calls).toContain('project.connections.save')
+    expect(JSON.stringify(savedConnection)).not.toContain('dsn"')
+
+    await wrapper.find('[data-control="connection-connect-local"]').trigger('click')
+    await flushPromises()
+    expect(connectedName).toBe('local')
+    expect(calls).toContain('project.connections.connect')
+    expect(calls).toContain('database.schema')
+    expect(wrapper.text()).toContain('people')
+  })
 })

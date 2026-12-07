@@ -224,9 +224,10 @@ Status: The designer UI is implemented on top of the layout engine and the
 shared persistence services (ADR-015, ADR-016, ADR-017). The palette,
 drag/drop with optional grid snapping, property and binding editing, and
 undo/redo live in the Vue client and produce ordinary versioned layout
-documents. Storage remains in-memory until the durable project store (ADR-009,
-accepted) is implemented; resize, preview mode, and save/load are wired through
-the shared services.
+documents. Layouts and assets now persist in the active `.bento` project through
+the durable project manager (ADR-009); project open/save/save-as/close connect
+that bundle to the shared GUI and CLI services. Resize, preview, and layout
+save/load use the same renderer and service boundaries.
 
 Objective: Allow users to create interfaces visually.
 

@@ -34,6 +34,14 @@ Project commands use the same application services as the GUI:
 go run ./cmd/bento project list
 go run ./cmd/bento project create "My Project"
 go run ./cmd/bento project list --json
+go run ./cmd/bento project status --json
+go run ./cmd/bento project save-as ./my-project.bento --json
+go run ./cmd/bento project save --json
+go run ./cmd/bento project open ./my-project.bento --force --json
+go run ./cmd/bento project close --force --json
+go run ./cmd/bento project connections save local --engine sqlite --dsn-ref local-ref --json
+go run ./cmd/bento project connections list --json
+go run ./cmd/bento project connections connect local --json
 go run ./cmd/bento script run "bento.ping()" --json
 go run ./cmd/bento layout components --json
 go run ./cmd/bento layout validate '{"version":1,"components":[]}' --json
@@ -44,9 +52,15 @@ go run ./cmd/bento layout get main --json
 go run ./cmd/bento layout delete main --json
 ```
 
-Layout persistence is in memory (ADR-016), so saved layouts live in the running
-process. Point the CLI at a running server with `--server http://127.0.0.1:8787`
-to save and reopen layouts across commands.
+Project lifecycle commands guard unsaved changes: `open`, `create`, and `close`
+return `unsaved_changes` unless `--force` is passed. Saved connections store only
+the non-secret shape (name/engine/mode/allowWrites/`dsnRef`); the DSN lives in the
+OS keyring and is resolved at connect time, never written to the bundle.
+
+Layouts and connections persist inside the active `.bento` project (ADR-009), so
+saving then reopening the project keeps them. Point the CLI at a running server
+with `--server http://127.0.0.1:8787` to drive the same live project across
+commands; a CLI run without `--server` uses its own in-process project.
 
 Run the Vue project shell and local HTTP bridge:
 
@@ -83,7 +97,7 @@ core/                      Application core; imports nothing internal
   apperr/                    Typed error sentinels + stable codes
 internal/                  Application services; may import core
   app/                        Host-independent service wiring (system + project)
-  project/                   Project management (Store, in-memory)
+  project/                   Project lifecycle, durable .bento bundles, and assets
   layout/                    Versioned layout model, registry, bindings, responsive, store
   transport/                 Dispatcher + in-memory transport
   logx/                      Minimal structured-logging surface
@@ -135,16 +149,24 @@ Makefile                  The gate: make check
   are shared through `layout.components|validate|resolve`, `bento layout`, and a
   custom Vue renderer (ADR-015).
 - **Phase 5 persistence slice** done: `layout.save|get|list|delete` validate and
-  store layouts behind the shared store, exposed through `bento layout
-  save|get|list|delete` and the typed Vue service client (ADR-016). Storage is
-  in-memory until the project file format (ADR-009) is decided.
+  persist layouts inside the active `.bento` project, exposed through
+  `bento layout save|get|list|delete` and the typed Vue service client (ADR-016).
+  Project open/save/save-as/close and asset storage use the same durable bundle
+  manager (ADR-009).
 - **Phase 5 designer slice** done: a component palette, drag/drop with optional
   grid snapping, resize, property and binding editing, undo/redo, and save/load
   over the persistence services, with preview through the shared renderer
   (ADR-017). The editing model is a framework-independent TypeScript store.
-- **Next:** form/record-detail components, action wiring for buttons, and the
-  durable project file format (ADR-009); then expand scripting (storage,
-  triggers, resource limits); PostgreSQL is deferred to a later provider.
+- **ADR-009 UX parity + connections** done: the Vue shell exposes project
+  open/save/save-as/close/status with dirty-change prompts, and the CLI exposes
+  the same lifecycle with `--force` plus stable `unsaved_changes` errors.
+  Projects persist non-secret connection configs
+  (`project.connections.save|list|delete|connect`); only `dsnRef` is stored and
+  the DSN is resolved from the OS keyring at connect time.
+- **Next:** form/record-detail components and button action wiring, then the
+  `asset://` media HTTP endpoint alongside the attachment UI. Expand
+  scripting with persistence, triggers, and resource limits; PostgreSQL is
+  deferred to a later provider.
 
 ## Where to start
 
