@@ -5,13 +5,25 @@ package may add a dependency without an entry here and an ADR.
 
 ## Current
 
-None. The Go module (`bento`) currently depends only on the standard library.
+`modernc.org/sqlite` v1.64.0 — pure-Go SQLite driver for the initial database
+provider (ADR-007). It keeps provider tests and cross-compilation cgo-free.
+
+`github.com/GroupMerhab/nativeView/bindings/go` v0.0.0 (sibling workspace
+replace) — macOS desktop WebView host binding (ADR-005). The binding uses cgo
+and requires a built `libnativeview`; it is not imported by the host-independent
+Bento core.
+
+### Frontend development dependencies
+
+Declared in `web/package.json`:
+
+- `vue` — component framework.
+- `vite` and `@vitejs/plugin-vue` — frontend build and development server.
+- `typescript` and `vue-tsc` — TypeScript checking.
+- `vitest`, `jsdom`, and `@vue/test-utils` — deterministic component tests.
 
 ## Planned (not yet added)
-
-- **modernc.org/sqlite** — pure-Go SQLite driver, the initial database engine
-  (ADR-007). To be added together with the `internal/database` provider in
-  Phase 2. Pure Go (no cgo): keeps provider tests and cross-compilation simple.
+None.
 
 ## Rules
 

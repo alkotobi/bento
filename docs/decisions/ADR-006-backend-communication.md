@@ -82,13 +82,27 @@ merely because it came from the local frontend.
 
 ## Implementation impact
 
-- `internal/transport`: `Transport`, `Dispatcher`, `Handler`, `InMemoryTransport`.
+- `internal/transport`: `Transport`, `Dispatcher`, `Handler`, `InMemoryTransport`,
+ and `HTTPHandler`.
 - `core/apperr`: typed error sentinels + stable `Code` mapping consumed by the
   dispatcher.
 - `core/protocol`: add `Code` to `Response`.
 - `internal/app`: wires services onto a dispatcher and exposes a
   host-independent `Handle(ctx, req) Response` entry point.
-- Future (out of Phase 1 scope): `NativeIpcTransport`, `HttpTransport`.
+- `cmd/bento-server`: loopback-only HTTP development server for the Vue shell.
+- Future desktop scope: `NativeIpcTransport` for the NativeView host.
+
+## Phase 1.5 development transport
+
+The Vue shell uses a local HTTP bridge selected for the first GUI slice:
+
+- `POST /rpc` carries a `protocol.Request` envelope and returns a
+  `protocol.Response`.
+- `GET /healthz` provides a local readiness check.
+- Vite proxies `/rpc` to `127.0.0.1:8787`.
+- The server binds loopback only; it is not an external API.
+- NativeView integration will add its own adapter and must not change the
+  application handlers or Vue service contract.
 
 ## Reconsideration conditions
 

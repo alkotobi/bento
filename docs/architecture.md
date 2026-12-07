@@ -2,7 +2,10 @@
 
 ## 1. Overview
 
-The application is a visual database platform inspired by Bento.
+The application is a Bento-inspired visual database and RAD-style app builder.
+Users compose data-backed applications from visual components, data bindings,
+layouts, and workflows, then use the resulting applications through the GUI,
+the CLI, and later UI scripting extensions.
 
 It separates the frontend, application logic, database providers,
 and desktop host so that the application can eventually support
@@ -13,7 +16,7 @@ desktop, web, Android, and iOS.
 Vue 3 Frontend
     |
     v
-Frontend Service Interface
+Shared Application Service Interface <---- CLI
     |
     v
 Transport Adapter
@@ -32,7 +35,41 @@ NativeView provides the initial desktop WebView host.
 The transport layer must not be tightly coupled to NativeView.
 This allows future HTTP-based communication.
 
-## 3. Frontend
+The GUI and CLI are peer clients of the same application services. Every
+user-facing operation available in the GUI must have a CLI equivalent. The CLI
+also has a UI-control surface for inspecting and operating a running GUI session;
+that surface describes controls by stable semantic identifiers rather than
+screen coordinates. These are separate contracts: application commands expose
+product capabilities, while UI-control commands inspect and manipulate the
+currently rendered interface.
+
+CLI output must support a structured machine-readable format as well as a
+human-readable format. The command names and output schema are stable interfaces
+for AI agents and scripts. The CLI and GUI must follow the same validation,
+authorization, and error behavior by calling the same application services.
+
+## 3. CLI and GUI clients
+
+The CLI is a first-class client for AI agents and scripts. It must be able to
+perform every user-facing application operation available through the GUI,
+including database browsing and editing, view configuration, layout design,
+forms, and dashboards as those features are implemented.
+
+The CLI additionally connects to a running GUI session to:
+
+- Inspect the visible interface and expose its actionable controls and state.
+- Operate controls through semantic identifiers and typed values.
+- Report action results and updated interface state in a structured format.
+
+The GUI owns rendering and presentation. The CLI's GUI-control commands use an
+explicit frontend automation contract; they do not duplicate business logic or
+depend on coordinates, labels alone, or private component internals. The initial
+project workflow exposes `project list`, `project create`, `ui inspect`, and
+`ui control` CLI operations. The development GUI uses the local HTTP bridge
+recorded in ADR-006. NativeView process discovery and its production GUI-control
+transport remain to be implemented.
+
+## 4. Frontend
 
 Technology:
 - Vue 3
@@ -52,7 +89,7 @@ The frontend must not contain database-specific logic.
 
 It communicates with the backend through typed interfaces.
 
-## 4. Backend
+## 5. Backend
 
 Technology:
 - Go
@@ -69,7 +106,7 @@ Responsibilities:
 
 The Go core must remain independent of the desktop host.
 
-## 5. Database architecture
+## 6. Database architecture
 
 Use a provider interface to support different database engines.
 
@@ -90,7 +127,7 @@ the same features.
 Start with a simple provider implementation and validate the
 abstraction against additional database engines.
 
-## 6. Data model
+## 7. Data model
 
 Keep these concepts separate:
 
@@ -114,7 +151,7 @@ Position, dimensions, styling, bindings, and responsive rules.
 ### Application metadata
 Projects, views, permissions, and configuration.
 
-## 7. Layout engine
+## 8. Layout engine
 
 Layouts are stored as versioned JSON documents.
 
@@ -130,7 +167,7 @@ The designer and runtime must use the same rendering engine.
 
 Never store generated HTML as the authoritative layout format.
 
-## 8. Responsive design
+## 9. Responsive design
 
 The layout model must support:
 - Desktop
@@ -140,7 +177,7 @@ The layout model must support:
 Responsive behavior should be part of the layout definition,
 not added as an afterthought.
 
-## 9. Deployment strategy
+## 10. Deployment strategy
 
 Initial target:
 - Desktop application
@@ -162,7 +199,7 @@ Possible approaches include:
 Do not implement a mobile strategy before validating its
 technical and operational requirements.
 
-## 10. Database operating modes
+## 11. Database operating modes
 
 Distinguish between:
 
@@ -175,7 +212,7 @@ The application connects to an existing database.
 External database access must be non-destructive by default.
 Schema changes require explicit user approval.
 
-## 11. Security
+## 12. Security
 
 - Use parameterized SQL.
 - Protect database credentials.
@@ -184,7 +221,7 @@ Schema changes require explicit user approval.
 - Apply authorization before sensitive operations.
 - Do not execute arbitrary SQL without an explicit product policy.
 
-## 12. Development principles
+## 13. Development principles
 
 - Keep interfaces small.
 - Avoid unnecessary dependencies.
@@ -192,3 +229,25 @@ Schema changes require explicit user approval.
 - Separate business logic from infrastructure.
 - Test database providers independently.
 - Document architectural changes through ADRs.
+
+## 14. JavaScript scripting and RAD extensibility
+
+JavaScript is the user scripting language. The first scripting scope is data and
+workflow automation: scripts call documented application services for
+validation, authorization, and database operations. Scripts do not bypass
+providers or access database drivers directly.
+
+The GUI and CLI both create, manage, and run these scripts through the same
+application service surface. Script inputs, results, and failures have
+machine-readable representations so scripts can participate in AI-driven
+workflows.
+
+Keep the scripting API separate from the runtime and host. A later, versioned UI
+extension API can let scripts customize component behavior and respond to UI
+events. The initial scripting release does not depend on UI customization, but
+its service and extension boundaries must leave room for it.
+
+The JavaScript runtime, isolation mechanism, script storage/versioning,
+invocation triggers, resource limits, and external I/O permissions require
+explicit decisions before implementation. No runtime dependency is selected by
+this architecture section.

@@ -7,10 +7,12 @@ Build an open-source, cross-platform visual database application inspired by Ben
 Users should be able to:
 - Connect to different database engines.
 - Browse and manage records.
+- Build data-backed applications through a RAD-style visual environment.
 - Design forms visually.
 - Create table views.
 - Build record detail layouts.
 - Create dashboards.
+- Automate data operations and workflows with JavaScript.
 - Customize layouts without programming.
 
 Initial target: Desktop.
@@ -73,6 +75,42 @@ Exit criteria:
 - Errors are handled consistently.
 - Backend remains independent of NativeView.
 
+### Phase 1.5 — GUI/CLI Project Workflow
+
+Status: The project list/create GUI and CLI workflow, local HTTP bridge, and
+CLI GUI inspection/control are implemented. NativeView host validation remains
+a separate pending spike.
+
+Objective: Validate the shared-service architecture with one small workflow
+before building database features.
+
+Tasks:
+- Build a thin Vue application shell with a project list and create-project flow.
+- Add matching CLI operations for listing and creating projects, using the same
+  application services as the GUI.
+- Provide structured CLI output for AI agents and scripts.
+- Let the CLI inspect the visible project screen and operate its controls using
+  stable semantic identifiers and typed values.
+- Verify that GUI actions and CLI commands observe the same project state and
+  validation behavior.
+- Keep the Vue service client behind the existing service boundary and use the
+  local HTTP development bridge documented in ADR-006.
+- In a separate NativeView spike, verify a minimal WebView host and the required
+  host/backend communication before integrating NativeView into the application.
+
+Deliverable:
+A thin project-management GUI and equivalent CLI, with CLI inspection and
+control of that GUI. NativeView capability findings are recorded separately.
+
+Exit criteria:
+- A user can list and create projects in the GUI and CLI.
+- Both clients use the same application services, validation, and error mapping.
+- CLI output for project operations is machine-readable.
+- The CLI can inspect the visible project screen and operate its controls by
+  semantic identifier; the GUI reflects the resulting state.
+- NativeView integration is gated on a successful, separately documented host
+  proof; the core remains independent of NativeView.
+
 ### Phase 2 — Database Engine
 
 Objective: Connect the application to real databases.
@@ -88,7 +126,7 @@ Tasks:
 - Add capability detection.
 
 Initial database:
-SQLite is a proposed starting point.
+SQLite is the accepted starting point (ADR-007).
 
 A second provider, potentially PostgreSQL, should validate that the abstraction supports more than one engine.
 
@@ -122,6 +160,33 @@ A functional database management interface.
 
 Exit criteria:
 Users can browse, search, and edit database records without writing SQL for ordinary operations.
+
+### Phase 3.5 — JavaScript Data and Workflow Automation
+
+Objective: Automate data and workflows with JavaScript through the shared GUI/CLI service API.
+
+Tasks:
+- Define a documented JavaScript API over application services, not database
+  driver handles or provider internals.
+- Provide a script editor and support creating, managing, and running scripts
+  from both the GUI and CLI.
+- Provide machine-readable script inputs, results, and failures for AI agents.
+- Apply the same validation and authorization rules as equivalent GUI and CLI
+  operations.
+- Decide the runtime, isolation, storage/versioning, triggers, resource limits,
+  and external I/O permissions before implementation.
+- Preserve a versioned extension point for later scripted component behavior
+  and UI events; do not make it a dependency of this phase.
+
+Deliverable: GUI/CLI scripts automate data and workflows through shared app services.
+
+Exit criteria:
+- A user can create and run a script from either interface.
+- Scripts use documented app capabilities and return machine-readable results.
+- Scripts follow the app's validation and authorization behavior.
+- The selected runtime and its security/resource boundaries are documented in
+  an ADR before any runtime dependency is added.
+- The API has a documented extension path for future UI customization scripts.
 
 ### Phase 4 — Layout Engine
 
@@ -253,18 +318,27 @@ A documented cross-platform strategy followed by implementation.
 
 ## 4. Development Priorities
 
+### Cross-cutting CLI/GUI parity
+
+Every user-facing capability must be available through both the GUI and CLI as
+the feature is built. The CLI must support structured output for AI agents and
+must be able to inspect and operate the running GUI through its explicit UI
+automation contract. This requirement applies across the phases below; do not
+ship a GUI-only feature.
+
 Build in this order:
 
-1. Application foundation.
+1. GUI/CLI project workflow and GUI control slice.
 2. Database connectivity.
 3. Database browser.
-4. JSON layout engine.
-5. Visual designer.
-6. Forms.
-7. Dashboards.
-8. Project portability.
-9. Production readiness.
-10. Mobile and web expansion.
+4. JavaScript data/workflow automation.
+5. JSON layout engine.
+6. Visual designer.
+7. Forms.
+8. Dashboards.
+9. Project portability.
+10. Production readiness.
+11. Mobile and web expansion.
 
 Do not attempt to build the entire application at once.
 
@@ -297,16 +371,17 @@ Rules:
 
 | Milestone | Result |
 |---|---|
-| M1 | Desktop application shell |
-| M2 | Working Go communication |
+| M1 | Thin Vue project shell and project screen |
+| M2 | Shared GUI/CLI project workflow and GUI inspection/control; NativeView proof runs separately |
 | M3 | SQLite database browser |
 | M4 | Functional table view |
-| M5 | JSON layout renderer |
-| M6 | Visual designer prototype |
-| M7 | Working form builder |
-| M8 | Dashboard prototype |
-| M9 | Portable projects |
-| M10 | First stable desktop release |
+| M5 | JavaScript data/workflow automation |
+| M6 | JSON layout renderer |
+| M7 | Visual designer prototype |
+| M8 | Working form builder |
+| M9 | Dashboard prototype |
+| M10 | Portable projects |
+| M11 | First stable desktop release |
 
 ## 7. Project Success Criteria
 

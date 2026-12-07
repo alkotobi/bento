@@ -13,18 +13,20 @@
   
   ## Decision register
   
-  | ID      | Topic                          | Status   |
-  | ------- | ------------------------------ | -------- |
-  | ADR-001 | Frontend technology            | Accepted |
-  | ADR-002 | Backend technology             | Accepted |
-  | ADR-003 | Layout storage format          | Accepted |
-  | ADR-004 | Database provider architecture | Accepted |
-  | ADR-005 | NativeView integration         | Accepted |
-  | ADR-006 | Backend communication          | Accepted |
-  | ADR-007 | Initial database engine        | Accepted |
-  | ADR-008 | Mobile deployment              | Proposed |
-  | ADR-009 | Project file format            | Proposed |
-  | ADR-010 | Synchronization strategy       | Proposed |
+  | ID      | Topic                                     | Status   |
+  | ------- | ----------------------------------------- | -------- |
+  | ADR-001 | Frontend technology                       | Accepted |
+  | ADR-002 | Backend technology                        | Accepted |
+  | ADR-003 | Layout storage format                     | Accepted |
+  | ADR-004 | Database provider architecture            | Accepted |
+  | ADR-005 | NativeView integration                    | Accepted |
+  | ADR-006 | Backend communication                    | Accepted |
+  | ADR-007 | Initial database engine                   | Accepted |
+  | ADR-008 | Mobile deployment                         | Proposed |
+  | ADR-009 | Project file format                       | Proposed |
+  | ADR-010 | Synchronization strategy                  | Proposed |
+  | ADR-011 | CLI/GUI capability parity and GUI control | Accepted |
+  | ADR-012 | JavaScript scripting and RAD extensibility | Accepted |
   
   ## Current confirmed decisions
   

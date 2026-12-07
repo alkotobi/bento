@@ -1,8 +1,10 @@
 # bento
 
-An open-source, Bento-inspired visual database application.
+An open-source, Bento-inspired visual database and rapid application development environment for building data-backed apps.
 
 - **Backend:** Go
+- **Product model:** RAD-style visual app building, with a GUI for people and a
+  capability-matched CLI for AI agents
 - **Frontend:** Vue 3 + TypeScript (planned)
 - **Desktop host:** NativeView (planned)
 - **Layouts:** versioned JSON, rendered by one shared Vue renderer
@@ -20,9 +22,38 @@ make build      # go build ./...
 make test-race  # unit tests with the race detector
 ```
 
-The Go module is `bento`. The first real code is `core/protocol`, the transport-
-independent, versioned request/response envelope shared by the host and the
-frontend.
+Project commands use the same application services as the GUI:
+
+```bash
+go run ./cmd/bento project list
+go run ./cmd/bento project create "My Project"
+go run ./cmd/bento project list --json
+```
+
+Run the Vue project shell and local HTTP bridge:
+
+```bash
+go run ./cmd/bento-server
+npm --prefix web run dev
+```
+
+Run the same GUI in NativeView:
+
+```bash
+make desktop
+```
+
+Inspect and operate the running project screen through stable controls:
+
+```bash
+go run ./cmd/bento ui inspect --server http://127.0.0.1:8787 --json
+go run ./cmd/bento ui control project-name "CLI Project" --server http://127.0.0.1:8787 --json
+go run ./cmd/bento ui control project-create --server http://127.0.0.1:8787 --json
+```
+
+The Go module is `bento`. The shared, versioned request/response envelope lives
+in `core/protocol`; the CLI and Vue project shell call the same application
+services through the protocol.
 
 ## Layout
 
@@ -37,20 +68,36 @@ internal/                  Application services; may import core
   project/                   Project management (Store, in-memory)
   transport/                 Dispatcher + in-memory transport
   logx/                      Minimal structured-logging surface
+  cli/                         Shared CLI project command runner
+cmd/                            Thin executable entry points
 scripts/                   check helpers wired into `make check`
 Makefile                  The gate: make check
 ```
 
 ## Status
 
-- **Phase 0 (foundation)** done: Go module, `make check` gate, `core/protocol`.
+- **Repository foundation** in place: Go module, `make check` gate, and
+  `core/protocol`. The NativeView host remains planned.
 - **Phase 1 (application core)** done: typed errors, a dispatcher with an
   in-memory transport, the project store, and a host-independent `App`. The
-  frontend can now call backend services over `App.Transport()` (ADR-005/006).
-- Next: Phase 2 — the database provider architecture (ADR-007: SQLite first).
+  GUI and CLI can build on the same application services (ADR-005/006/011).
+- **Phase 1.5 CLI slice** done: project list/create commands share the
+  transport-independent app services and emit human-readable or JSON results.
+- **Phase 1.5 GUI slice** done: the Vue project workflow uses the shared HTTP
+  bridge and CLI inspection/control.
+- **Phase 2 SQLite slice** in progress: the pure-Go provider and shared
+  database connect/schema/record services are wired to the CLI and Vue browser;
+  CLI record insert/update/delete commands are available.
+- **Next:** complete database record editing in the Vue browser and transaction
+  UX, then JavaScript data/workflow automation before expanding the visual
+  designer (ADR-012).
 
 ## Where to start
 
 - `docs/decisions/README.md` — ADR register. Several decisions are still
   **Proposed** and must be resolved (as ADRs) before the matching code is built.
 - `docs/architecture.md` — module boundaries and the downward-only import rule.
+- `docs/decisions/ADR-011-cli-gui-parity-and-control.md` — shared CLI/GUI
+  capabilities and CLI control of the live GUI.
+- `docs/decisions/ADR-012-javascript-scripting-and-rad-extensibility.md` —
+  JavaScript data/workflow automation and future UI scripting.

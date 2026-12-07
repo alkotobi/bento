@@ -64,9 +64,14 @@ stands in for the desktop IPC). Building the C host is a subsequent milestone.
 
 ## Implementation impact
 
-- No `internal/nativeview` or cgo code in this change.
+- No `internal/nativeview` or cgo code in `core` or application services.
 - `internal/transport` provides a Transport abstraction and an in-memory
-  implementation; the desktop C host (future) supplies `NativeIpcTransport`.
+  implementation plus HTTP/RPC.
+- `cmd/bento-desktop` imports the NativeView Go binding behind the
+  `nativeview` build tag and hosts the built Vue frontend through the existing
+  loopback HTTP bridge.
+- NativeView remains a presentation adapter: it receives no direct database or
+  project dependencies.
 
 ## Reconsideration conditions
 
