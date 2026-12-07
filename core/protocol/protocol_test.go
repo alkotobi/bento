@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -69,5 +70,35 @@ func TestErrCarriesMessage(t *testing.T) {
 	}
 	if resp.ID != "req-002" || resp.Error != "invalid table" {
 		t.Fatalf("bad error response %+v", resp)
+	}
+}
+
+// TestFailCarriesCode verifies the failure code round-trips and is omitted when
+// absent, so the wire shape is unchanged for code-less responses.
+func TestFailCarriesCode(t *testing.T) {
+	resp := NewFail("req-003", "invalid_request", "bad param")
+	if resp.OK || resp.Code != "invalid_request" || resp.Error != "bad param" {
+		t.Fatalf("bad fail response %+v", resp)
+	}
+
+	enc, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("marshal fail: %v", err)
+	}
+	var back Response
+	if err := json.Unmarshal(enc, &back); err != nil {
+		t.Fatalf("unmarshal fail: %v", err)
+	}
+	if back.Code != "invalid_request" {
+		t.Fatalf("code not round-tripped: %+v", back)
+	}
+
+	// A code-less error response must omit the field on the wire.
+	plain, err := json.Marshal(NewErr("req-004", "boom"))
+	if err != nil {
+		t.Fatalf("marshal err: %v", err)
+	}
+	if strings.Contains(string(plain), "code") {
+		t.Fatalf("plain error leaked a code field: %s", plain)
 	}
 }

@@ -27,13 +27,16 @@ type Request struct {
 }
 
 // Response is the transport-independent reply to a Request. On failure, Error is
-// a typed, human-readable description and Result is nil.
+// a typed, human-readable description and Result is nil. Code is the stable, 
+// transport-safe classification (from core/apperr) carried alongside Error; it
+// is omitempty so the wire shape is unchanged for responses without a code.
 type Response struct {
 	Version int         `json:"version"`
 	ID      string      `json:"id"`
 	OK      bool        `json:"ok"`
 	Result  interface{} `json:"result,omitempty"`
 	Error   string      `json:"error,omitempty"`
+	Code    string      `json:"code,omitempty"`
 }
 
 // NewRequest builds a request pinned to the current protocol version.
@@ -49,4 +52,10 @@ func NewOK(rid string, result interface{}) Response {
 // NewErr builds a failed response echoing the request id.
 func NewErr(rid, msg string) Response {
 	return Response{Version: ProtocolVersion, ID: rid, OK: false, Error: msg}
+}
+
+// NewFail builds a failed response carrying the stable classification code from
+// core/apperr alongside the human message, echoing the request id.
+func NewFail(rid, code, msg string) Response {
+	return Response{Version: ProtocolVersion, ID: rid, OK: false, Error: msg, Code: code}
 }
