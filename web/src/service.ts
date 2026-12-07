@@ -179,6 +179,23 @@ export interface LayoutBinding {
   value?: unknown
 }
 
+export type LayoutActionType =
+  | 'navigate'
+  | 'record.create'
+  | 'record.update'
+  | 'record.delete'
+  | 'script.run'
+  | 'openUrl'
+
+export interface LayoutAction {
+  type: LayoutActionType
+  layout?: string
+  table?: string
+  keyField?: string
+  script?: string
+  url?: string
+}
+
 export interface LayoutResponsiveOverride {
   rect?: LayoutRect
   visible?: boolean
@@ -191,6 +208,7 @@ export interface LayoutComponent {
   rect: LayoutRect
   visible?: boolean
   binding?: LayoutBinding
+  actionId?: string
   responsive?: Record<string, LayoutResponsiveOverride>
 }
 
@@ -204,6 +222,7 @@ export interface Layout {
   version: number
   name?: string
   breakpoints?: LayoutBreakpoint[]
+  actions?: Record<string, LayoutAction>
   components: LayoutComponent[]
 }
 
@@ -250,6 +269,7 @@ export interface LayoutRenderNode {
   rect: LayoutRect
   visible: boolean
   bound: boolean
+  actionId?: string
   value?: unknown
 }
 
@@ -258,6 +278,7 @@ export interface LayoutRenderModel {
   name?: string
   breakpoint: string
   width: number
+  actions?: Record<string, LayoutAction>
   nodes: LayoutRenderNode[]
 }
 
@@ -386,6 +407,31 @@ export class ProjectService {
       throw new Error(response.error ?? 'Unable to list database records')
     }
     return response.result as DatabaseResultSet
+  }
+
+  // findDatabaseRecord reads at most one row matching column = value and flattens
+  // its fields into a plain record map for layout bindings.
+  async findDatabaseRecord(
+    table: string,
+    column: string,
+    value: unknown,
+  ): Promise<Record<string, unknown> | null> {
+    const response = await this.call('database.records.list', {
+      Table: table,
+      Filters: [{ Column: column, Op: 0, Value: value }],
+      Limit: 1,
+    })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to read database record')
+    }
+    const set = response.result as DatabaseResultSet
+    const record = set.Records?.[0]
+    if (!record) return null
+    const data: Record<string, unknown> = {}
+    for (const field of record.Fields) {
+      data[field.Name] = field.Value
+    }
+    return data
   }
 
   async insertDatabaseRecord(table: string, fields: DatabaseField[]): Promise<DatabaseRecord> {

@@ -10,10 +10,19 @@
 // package produces.
 package layout
 
-// CurrentVersion is the layout JSON schema version this engine accepts and
-// writes. A layout whose Version differs is rejected by [Validate] with an
-// unsupported_version issue (ADR-015).
-const CurrentVersion = 1
+// CurrentVersion is the layout JSON schema version this engine writes. Version 2
+// adds layout actions, component action references, and the field component; the
+// engine still accepts version 1 documents and upgrades them on save.
+const CurrentVersion = 2
+
+// minVersion is the oldest layout schema version the engine accepts. A layout
+// outside [minVersion, CurrentVersion] is rejected by [Validate] with an
+// unsupported_version issue.
+const minVersion = 1
+
+// supportedVersion reports whether v is a layout schema version this engine can
+// read.
+func supportedVersion(v int) bool { return v >= minVersion && v <= CurrentVersion }
 
 // Rect is a component's absolute position and size in layout pixels.
 type Rect struct {
@@ -65,6 +74,9 @@ type Component struct {
 	Visible *bool `json:"visible,omitempty"`
 	// Binding optionally fills the component's primary property from data.
 	Binding *Binding `json:"binding,omitempty"`
+	// ActionID references a layout action a host runs when the component is
+	// activated. Only buttons may reference an action (ADR-019).
+	ActionID string `json:"actionId,omitempty"`
 	// Responsive maps breakpoint names to overrides applied during resolution.
 	Responsive map[string]ResponsiveOverride `json:"responsive,omitempty"`
 }
@@ -78,6 +90,19 @@ type Layout struct {
 	Name string `json:"name,omitempty"`
 	// Breakpoints overrides the default responsive bands when non-empty.
 	Breakpoints []Breakpoint `json:"breakpoints,omitempty"`
+	// Actions is the optional layout-root action registry components reference by
+	// id (ADR-019).
+	Actions map[string]Action `json:"actions,omitempty"`
 	// Components are the layout's positioned elements.
 	Components []Component `json:"components"`
+}
+
+// Upgraded returns a copy of l normalized to [CurrentVersion] when it carries an
+// older supported version. Unknown or newer versions are returned unchanged so
+// [Validate] can report them (ADR-019).
+func (l Layout) Upgraded() Layout {
+	if l.Version >= minVersion && l.Version < CurrentVersion {
+		l.Version = CurrentVersion
+	}
+	return l
 }

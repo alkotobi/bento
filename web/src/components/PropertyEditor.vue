@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { LayoutComponentSchema, LayoutPropertySchema } from '../service'
+import { computed, ref } from 'vue'
+import type { LayoutAction, LayoutComponentSchema, LayoutPropertySchema } from '../service'
 import type { DesignerStore } from '../designer/store'
 
 const props = defineProps<{ store: DesignerStore; schemas: LayoutComponentSchema[] }>()
 
+const actionError = ref('')
 const selected = computed(() => props.store.selected)
 const schema = computed(() =>
   selected.value ? props.schemas.find((item) => item.type === selected.value?.type) : undefined,
 )
+const actionIds = computed(() => Object.keys(props.store.state.layout.actions ?? {}))
+const actionsText = computed(() => JSON.stringify(props.store.state.layout.actions ?? {}, null, 2))
 const rectFields: { key: 'x' | 'y' | 'w' | 'h'; label: string }[] = [
   { key: 'x', label: 'X' },
   { key: 'y', label: 'Y' },
@@ -93,6 +96,29 @@ function setBindingValue(event: Event) {
   const component = props.store.selected
   if (!component) return
   props.store.setBinding(component.id, { source: 'static', value: (event.target as HTMLInputElement).value })
+}
+
+function setActionRef(event: Event) {
+  const component = props.store.selected
+  if (!component) return
+  props.store.setAction(component.id, (event.target as HTMLSelectElement).value)
+}
+
+function applyActions(event: Event) {
+  actionError.value = ''
+  const raw = (event.target as HTMLTextAreaElement).value
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw || '{}')
+  } catch {
+    actionError.value = 'Actions must be valid JSON.'
+    return
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    actionError.value = 'Actions must be a JSON object keyed by id.'
+    return
+  }
+  props.store.setActions(parsed as Record<string, LayoutAction>)
 }
 
 function deleteSelected() {
@@ -196,6 +222,28 @@ function duplicateSelected() {
             @change="setBindingValue"
           />
         </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Behaviour</legend>
+        <label v-if="selected.type === 'button'" class="property-row">
+          Action
+          <select data-control="designer-action-id" :value="selected.actionId ?? ''" @change="setActionRef">
+            <option value="">None</option>
+            <option v-for="id in actionIds" :key="id" :value="id">{{ id }}</option>
+          </select>
+        </label>
+        <label class="property-row">
+          Actions (JSON)
+          <textarea
+            rows="4"
+            spellcheck="false"
+            data-control="designer-actions"
+            :value="actionsText"
+            @change="applyActions"
+          ></textarea>
+        </label>
+        <p v-if="actionError" class="error" data-control="designer-action-error">{{ actionError }}</p>
       </fieldset>
 
       <div class="property-actions">

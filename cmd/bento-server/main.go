@@ -23,8 +23,11 @@ func main() {
 	flag.Parse()
 
 	a := app.New(systemClock{}, logx.Nop{})
+	mux := http.NewServeMux()
+	mux.Handle("/assets/", transport.NewAssetHandler(a.AssetBytes))
+	mux.Handle("/", transport.NewHTTPHandler(a.Dispatcher()))
 	log.Printf("Bento development server listening on http://%s", *addr)
-	if err := http.ListenAndServe(*addr, transport.NewHTTPHandler(a.Dispatcher())); err != nil {
+	if err := http.ListenAndServe(*addr, mux); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -2,8 +2,11 @@ import type { Layout } from '../service'
 
 /** A sample layout exercising every built-in component, a field binding, and a mobile override. */
 export const sampleLayout: Layout = {
-  version: 1,
+  version: 2,
   name: 'Person card',
+  actions: {
+    edit: { type: 'navigate', layout: 'person-edit' },
+  },
   components: [
     {
       id: 'title',
@@ -60,7 +63,15 @@ export const sampleLayout: Layout = {
       type: 'button',
       rect: { x: 24, y: 212, w: 140, h: 36 },
       props: { label: 'Edit', variant: 'primary' },
+      actionId: 'edit',
       responsive: { mobile: { rect: { x: 16, y: 200, w: 140, h: 36 } } },
+    },
+    {
+      id: 'email',
+      type: 'field',
+      rect: { x: 24, y: 260, w: 240, h: 32 },
+      props: { field: 'email', label: 'Email', inputType: 'text', placeholder: 'name@example.com' },
+      responsive: { mobile: { rect: { x: 16, y: 248, w: 240, h: 32 } } },
     },
   ],
 }
@@ -72,4 +83,5 @@ export const sampleData: Record<string, unknown> = {
   joined: '2026-01-02',
   active: true,
   avatar: '/favicon.svg',
+  email: 'ada@example.com',
 }

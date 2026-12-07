@@ -144,7 +144,7 @@ Makefile                  The gate: make check
 - **MySQL proof** done: `make integration-mysql` stands up a throwaway server and
   runs the shared conformance suite; the `mysql-integration` CI workflow does the
   same against a service container.
-- **Phase 4 layout engine** done: versioned layout JSON, an eight-component schema
+- **Phase 4 layout engine** done: versioned layout JSON, a nine-component schema
   registry, static/field bindings, validation, and breakpoint-resolved rendering
   are shared through `layout.components|validate|resolve`, `bento layout`, and a
   custom Vue renderer (ADR-015).
@@ -163,10 +163,15 @@ Makefile                  The gate: make check
   Projects persist non-secret connection configs
   (`project.connections.save|list|delete|connect`); only `dsnRef` is stored and
   the DSN is resolved from the OS keyring at connect time.
-- **Next:** form/record-detail components and button action wiring, then the
-  `asset://` media HTTP endpoint alongside the attachment UI. Expand
-  scripting with persistence, triggers, and resource limits; PostgreSQL is
-  deferred to a later provider.
+- **Phase 6 forms slice** done (ADR-019): layout schema v2 adds a layout-root
+  action registry, a `field` input component, and `actionId` references on
+  buttons. The Vue runtime loads a saved layout plus an optional record key,
+  feeds record data into bindings, and runs `navigate`, record create/update/
+  delete, script, and open-URL actions through the shared typed services. Media
+  uses `asset://` aliases served by the HTTP `GET /assets/{id}` endpoint.
+- **Next:** validation rules, relationship fields, and dedicated save/cancel
+  semantics on top of the forms slice. Expand scripting with persistence,
+  triggers, and resource limits; PostgreSQL is deferred to a later provider.
 
 ## Where to start
 

@@ -28,6 +28,7 @@
   | ADR-015 | Layout engine and custom renderer        | Accepted |
   | ADR-016 | Layout persistence for the visual designer | Accepted |
   | ADR-017 | Visual designer UI and editing model     | Accepted |
+  | ADR-019 | Forms, record detail, actions, and media | Accepted |
   
   ## Current confirmed decisions
   

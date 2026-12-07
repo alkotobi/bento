@@ -60,6 +60,7 @@ func NewMemoryStore(registry *Registry) Store {
 // Save validates doc, assigns an id when none is supplied, and stores the
 // record, overwriting any existing layout with the same id.
 func (s *memoryStore) Save(_ context.Context, id string, doc Layout) (Saved, error) {
+	doc = doc.Upgraded()
 	if issues := Validate(doc, s.registry); len(issues) > 0 {
 		return Saved{}, apperr.Wrap(apperr.ErrInvalidRequest, "invalid layout: "+IssueSummary(issues), nil)
 	}

@@ -122,6 +122,21 @@ func builtinSchemas() []ComponentSchema {
 			},
 		},
 		{
+			Type:            "field",
+			Label:           "Field",
+			Description:     "An editable record field for forms.",
+			PrimaryProperty: "value",
+			Bindable:        true,
+			Properties: []PropertySchema{
+				{Key: "field", Label: "Record field", Type: PropString, Required: true, Default: ""},
+				{Key: "label", Label: "Label", Type: PropString, Default: ""},
+				{Key: "inputType", Label: "Input type", Type: PropEnum, Default: "text", Enum: []string{"text", "number", "date", "checkbox", "select", "textarea"}},
+				{Key: "value", Label: "Value", Type: PropString, Default: ""},
+				{Key: "options", Label: "Options (comma separated)", Type: PropString, Default: ""},
+				{Key: "placeholder", Label: "Placeholder", Type: PropString, Default: ""},
+			},
+		},
+		{
 			Type:            "image",
 			Label:           "Image",
 			Description:     "An image displayed with a fit mode.",

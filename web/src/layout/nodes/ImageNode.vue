@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { LayoutRenderNode } from '../../service'
+import { resolveAssetURL } from '../media'
 
 const props = defineProps<{ node: LayoutRenderNode }>()
 
-const src = computed(() => String(props.node.props.src ?? ''))
+const src = computed(() => resolveAssetURL(String(props.node.props.src ?? '')))
 const alt = computed(() => String(props.node.props.alt ?? ''))
 const fit = computed(() => {
   const value = String(props.node.props.fit ?? 'cover')

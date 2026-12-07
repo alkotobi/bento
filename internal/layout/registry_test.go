@@ -5,7 +5,7 @@ import "testing"
 func TestDefaultRegistryListsBuiltins(t *testing.T) {
 	r := NewDefaultRegistry()
 	got := r.List()
-	want := []string{"heading", "text", "number", "date", "checkbox", "image", "button", "divider"}
+	want := []string{"heading", "text", "number", "date", "checkbox", "field", "image", "button", "divider"}
 	if len(got) != len(want) {
 		t.Fatalf("len(List()) = %d, want %d", len(got), len(want))
 	}

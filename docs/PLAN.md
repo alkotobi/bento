@@ -251,6 +251,15 @@ Users can create a layout visually, save it, reopen it, and render it using the 
 
 ### Phase 6 — Forms and Record Details
 
+Status: Phase 6 forms slice implemented (ADR-019). Layout schema v2 carries a
+layout-root action registry; a `field` input component binds record fields, and
+buttons reference actions by id. The Vue runtime opens a saved layout with an
+optional record key, loads the record through `database.records.list`, and runs
+`navigate`, record create/update/delete, script, and open-URL actions through the
+shared typed services. Media `asset://` sources resolve to the HTTP
+`GET /assets/{id}` endpoint. Validation rules, relationship fields, and explicit
+save/cancel semantics remain.
+
 Objective: Build practical database applications.
 
 Tasks:

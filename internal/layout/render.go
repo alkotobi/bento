@@ -19,6 +19,8 @@ type RenderNode struct {
 	Visible bool `json:"visible"`
 	// Bound reports whether a data binding supplied the primary property.
 	Bound bool `json:"bound"`
+	// ActionID references the layout action a host runs on activation, when set.
+	ActionID string `json:"actionId,omitempty"`
 	// Value is the resolved binding value; meaningful only when Bound is true.
 	Value any `json:"value,omitempty"`
 }
@@ -35,6 +37,8 @@ type RenderModel struct {
 	Breakpoint string `json:"breakpoint"`
 	// Width is the viewport width the layout was resolved against.
 	Width int `json:"width"`
+	// Actions is the layout's action registry for hosts that execute actions.
+	Actions map[string]Action `json:"actions,omitempty"`
 	// Nodes are the resolved components in source order.
 	Nodes []RenderNode `json:"nodes"`
 }
@@ -70,6 +74,7 @@ func Resolve(l Layout, registry *Registry, opts ResolveOptions) (RenderModel, []
 		Name:       l.Name,
 		Breakpoint: breakpoint.Name,
 		Width:      width,
+		Actions:    copyActions(l.Actions),
 		Nodes:      make([]RenderNode, 0, len(l.Components)),
 	}
 	for _, component := range l.Components {
@@ -77,11 +82,12 @@ func Resolve(l Layout, registry *Registry, opts ResolveOptions) (RenderModel, []
 		props := effectiveProps(schema, component.Props)
 		rect, visible := component.Resolve(breakpoint.Name)
 		node := RenderNode{
-			ID:      component.ID,
-			Type:    component.Type,
-			Props:   props,
-			Rect:    rect,
-			Visible: visible,
+			ID:       component.ID,
+			Type:     component.Type,
+			Props:    props,
+			Rect:     rect,
+			Visible:  visible,
+			ActionID: component.ActionID,
 		}
 		if value, ok := component.Binding.Resolve(opts.Data); ok {
 			node.Bound = true

@@ -17,6 +17,7 @@ const DEFAULT_SIZES: Record<string, { w: number; h: number }> = {
   number: { w: 160, h: 28 },
   date: { w: 180, h: 28 },
   checkbox: { w: 160, h: 28 },
+  field: { w: 220, h: 32 },
   image: { w: 120, h: 120 },
   button: { w: 140, h: 36 },
   divider: { w: 320, h: 1 },

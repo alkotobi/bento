@@ -14,6 +14,7 @@ type projectLayoutStore struct {
 }
 
 func (s *projectLayoutStore) Save(_ context.Context, id string, doc layout.Layout) (layout.Saved, error) {
+	doc = doc.Upgraded()
 	reg := s.registry
 	if reg == nil {
 		reg = layout.NewDefaultRegistry()

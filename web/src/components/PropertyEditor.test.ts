@@ -17,6 +17,13 @@ const schemas: LayoutComponentSchema[] = [
       { key: 'align', label: 'Align', type: 'enum', default: 'left', enum: ['left', 'center', 'right'] },
     ],
   },
+  {
+    type: 'button',
+    label: 'Button',
+    primaryProperty: 'label',
+    bindable: true,
+    properties: [{ key: 'label', label: 'Label', type: 'string', default: 'Button' }],
+  },
 ]
 
 function setup() {
@@ -77,6 +84,27 @@ describe('PropertyEditor', () => {
     await value.setValue('Fallback')
     await value.trigger('change')
     expect(store.state.layout.components[0].binding).toEqual({ source: 'static', value: 'Fallback' })
+  })
+
+  it('edits the action registry and a button action reference', async () => {
+    const store = new DesignerStore(emptyLayout(), 8)
+    const button = store.addComponent('button', schemas[1], { x: 0, y: 0 })
+    store.select(button.id)
+    const wrapper = mount(PropertyEditor, { props: { store, schemas } })
+
+    const actions = wrapper.find('[data-control="designer-actions"]')
+    await actions.setValue(JSON.stringify({ edit: { type: 'navigate', layout: 'person-edit' } }))
+    await actions.trigger('change')
+    expect(store.state.layout.actions).toEqual({ edit: { type: 'navigate', layout: 'person-edit' } })
+
+    await nextTick()
+    const reference = wrapper.find('[data-control="designer-action-id"]')
+    await reference.setValue('edit')
+    expect(store.state.layout.components[0].actionId).toBe('edit')
+
+    await actions.setValue('{ not json')
+    expect(wrapper.find('[data-control="designer-action-error"]').exists()).toBe(true)
+    expect(store.state.layout.actions).toEqual({ edit: { type: 'navigate', layout: 'person-edit' } })
   })
 
   it('deletes the selected component', async () => {

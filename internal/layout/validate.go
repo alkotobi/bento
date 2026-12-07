@@ -25,10 +25,11 @@ type Issue struct {
 // layout is valid (ADR-015).
 func Validate(l Layout, r *Registry) []Issue {
 	var issues []Issue
-	if l.Version != CurrentVersion {
+	if !supportedVersion(l.Version) {
 		issues = append(issues, issue("version", "unsupported_version",
-			fmt.Sprintf("layout version %d is not supported; expected %d", l.Version, CurrentVersion)))
+			fmt.Sprintf("layout version %d is not supported; expected %d through %d", l.Version, minVersion, CurrentVersion)))
 	}
+	issues = append(issues, validateActions("actions", l.Actions)...)
 
 	if len(l.Breakpoints) > 0 {
 		issues = append(issues, validateBreakpoints(l.Breakpoints)...)
@@ -56,7 +57,9 @@ func Validate(l Layout, r *Registry) []Issue {
 		}
 		issues = append(issues, validateRect(base+".rect", component.Rect)...)
 		issues = append(issues, validateProps(base, schema, component.Props)...)
+		issues = append(issues, validateFieldProps(base, schema, component.Props)...)
 		issues = append(issues, validateBinding(base+".binding", schema, component.Binding)...)
+		issues = append(issues, validateActionRef(base, component, l.Actions)...)
 		issues = append(issues, validateResponsive(base, component.Responsive, breakpointNames)...)
 	}
 
@@ -190,6 +193,38 @@ func boundsIssues(path string, prop PropertySchema, number float64) []Issue {
 			fmt.Sprintf("%s must be at most %g, got %g", prop.Key, *prop.Max, number)))
 	}
 	return issues
+}
+
+// validateFieldProps requires the field component to name the record field it
+// edits, since the host collects form values by field name (ADR-019).
+func validateFieldProps(base string, schema ComponentSchema, props map[string]any) []Issue {
+	if schema.Type != "field" {
+		return nil
+	}
+	name, ok := props["field"].(string)
+	if !ok || strings.TrimSpace(name) == "" {
+		return []Issue{issue(base+".props.field", "missing_property", "field component requires a record field name")}
+	}
+	return nil
+}
+
+// validateActionRef checks that an action reference names a known action and is
+// only used on a button (ADR-019).
+func validateActionRef(base string, component Component, actions map[string]Action) []Issue {
+	id := strings.TrimSpace(component.ActionID)
+	if id == "" {
+		if component.ActionID != "" {
+			return []Issue{issue(base+".actionId", "invalid_action", "action id is required")}
+		}
+		return nil
+	}
+	if component.Type != "button" {
+		return []Issue{issue(base+".actionId", "action_not_supported", component.Type+" does not support actions")}
+	}
+	if _, ok := actions[id]; !ok {
+		return []Issue{issue(base+".actionId", "unknown_action", "unknown action id: "+id)}
+	}
+	return nil
 }
 
 // validateBinding checks that a binding targets a bindable component and has a

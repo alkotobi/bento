@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type {
   Layout,
+  LayoutAction,
   LayoutBinding,
   LayoutComponent,
   LayoutComponentSchema,
@@ -33,7 +34,7 @@ export interface DesignerState {
 
 /** Returns an empty versioned layout with an optional name. */
 export function emptyLayout(name = 'Untitled layout'): Layout {
-  return { version: 1, name, components: [] }
+  return { version: 2, name, components: [] }
 }
 
 function clone<T>(value: T): T {
@@ -181,6 +182,25 @@ export class DesignerStore {
     this.commit(() => {
       if (binding === null) delete component.binding
       else component.binding = { ...binding }
+    })
+  }
+
+  /** Sets or clears the action a component references, as one undo step. */
+  setAction(id: string, actionId: string): void {
+    const component = this.find(id)
+    if (!component) return
+    const reference = actionId.trim()
+    this.commit(() => {
+      if (reference) component.actionId = reference
+      else delete component.actionId
+    })
+  }
+
+  /** Replaces the layout action registry, removing it when empty, as one undo step. */
+  setActions(actions: Record<string, LayoutAction> | null): void {
+    this.commit(() => {
+      if (!actions || Object.keys(actions).length === 0) delete this.state.layout.actions
+      else this.state.layout.actions = { ...actions }
     })
   }
 

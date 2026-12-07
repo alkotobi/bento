@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import DatabaseBrowser from './components/DatabaseBrowser.vue'
 import LayoutDesigner from './components/LayoutDesigner.vue'
 import LayoutPreview from './components/LayoutPreview.vue'
+import LayoutRuntimePanel from './components/LayoutRuntimePanel.vue'
 import ScriptPanel from './components/ScriptPanel.vue'
 import {
   HttpTransport,
@@ -280,6 +281,8 @@ onUnmounted(() => {
       <LayoutDesigner :service="service" />
 
       <LayoutPreview :service="service" />
+
+      <LayoutRuntimePanel :service="service" />
     </section>
   </main>
 </template>

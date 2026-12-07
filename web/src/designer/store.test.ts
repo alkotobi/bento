@@ -99,6 +99,26 @@ describe('DesignerStore', () => {
     expect(designer.state.layout.components[0].binding).toBeUndefined()
   })
 
+  it('edits the action registry and component action reference undoably', () => {
+    const designer = store()
+    const added = designer.addComponent('button', undefined, { x: 0, y: 0 })
+
+    designer.setActions({ edit: { type: 'navigate', layout: 'person-edit' } })
+    expect(designer.state.layout.actions).toEqual({ edit: { type: 'navigate', layout: 'person-edit' } })
+
+    designer.setAction(added.id, 'edit')
+    expect(designer.state.layout.components[0].actionId).toBe('edit')
+
+    designer.undo()
+    expect(designer.state.layout.components[0].actionId).toBeUndefined()
+
+    designer.setAction(added.id, '   ')
+    expect(designer.state.layout.components[0].actionId).toBeUndefined()
+
+    designer.setActions({})
+    expect(designer.state.layout.actions).toBeUndefined()
+  })
+
   it('removes and duplicates components', () => {
     const designer = store()
     const added = designer.addComponent('button', undefined, { x: 8, y: 8 })

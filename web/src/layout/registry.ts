@@ -3,6 +3,7 @@ import ButtonNode from './nodes/ButtonNode.vue'
 import CheckboxNode from './nodes/CheckboxNode.vue'
 import DateNode from './nodes/DateNode.vue'
 import DividerNode from './nodes/DividerNode.vue'
+import FieldNode from './nodes/FieldNode.vue'
 import HeadingNode from './nodes/HeadingNode.vue'
 import ImageNode from './nodes/ImageNode.vue'
 import NumberNode from './nodes/NumberNode.vue'
@@ -15,6 +16,7 @@ const renderers: Record<string, Component> = {
   number: NumberNode,
   date: DateNode,
   checkbox: CheckboxNode,
+  field: FieldNode,
   image: ImageNode,
   button: ButtonNode,
   divider: DividerNode,
