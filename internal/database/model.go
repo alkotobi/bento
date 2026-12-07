@@ -1,6 +1,6 @@
 // Package database defines the provider/adapter abstraction over database
-// engines (ADR-007: SQLite first, then PostgreSQL to prove the interface is
-// genuinely engine-independent). Database-specific behaviour lives inside a
+// engines (ADR-007: SQLite first; ADR-013: MySQL as the second provider to
+// prove the interface is genuinely engine-independent). Database-specific behaviour lives inside a
 // provider; the application never assumes an engine supports every feature
 // (see [Capabilities]).
 //

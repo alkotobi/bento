@@ -10,7 +10,8 @@ import (
 // fakeProvider is an in-memory [Provider] used to validate the abstraction
 // deterministically, with no file system, network, or clock. It is NOT the
 // production engine; it exists so the Phase 3 surface can be unit-tested today
-// and so a second engine (SQLite, then PostgreSQL) can be checked for parity.
+// and so a second engine (SQLite and MySQL via ADR-013) can be checked for
+// parity.
 type fakeProvider struct{ caps Capabilities }
 
 // NewFakeProvider returns an in-memory provider used for tests and previews.

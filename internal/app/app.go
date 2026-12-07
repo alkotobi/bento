@@ -64,6 +64,7 @@ func New(clock project.Clock, log logx.Logger) *App {
 func DefaultProviders() *database.Registry {
 	r := database.NewRegistry()
 	_ = r.Register(database.NewSQLiteProvider())
+	_ = r.Register(database.NewMySQLProvider())
 	return r
 }
 

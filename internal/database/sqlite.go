@@ -159,7 +159,7 @@ func (c *sqliteConnection) ListRecords(ctx context.Context, q QuerySpec) (Result
 	var clauses []string
 	var args []any
 	for _, filter := range q.Filters {
-		op, ok := sqliteFilterOp(filter.Op)
+		op, ok := filterOpSQL(filter.Op)
 		if !ok {
 			return ResultSet{}, apperr.Wrap(apperr.ErrInvalidRequest, "unsupported filter operator", nil)
 		}
@@ -233,7 +233,7 @@ func (c *sqliteConnection) InsertRecord(ctx context.Context, table string, field
 	if len(columns) == 0 {
 		return Record{}, apperr.Wrap(apperr.ErrNotFound, "no such table: "+table, nil)
 	}
-	names, args, err := fieldValues(columns, fields)
+	names, args, err := fieldValues(quoteIdentifier, columns, fields)
 	if err != nil {
 		return Record{}, err
 	}
@@ -259,7 +259,7 @@ func (c *sqliteConnection) InsertRecord(ctx context.Context, table string, field
 		}
 		return Record{}, apperr.Wrap(apperr.ErrInternal, "SQLite insert returned no record", nil)
 	}
-	record, err := scanRecord(rows, columns)
+	record, err := scanRecordWith(rows, columns, nil)
 	if err != nil {
 		return Record{}, err
 	}
@@ -280,7 +280,7 @@ func (c *sqliteConnection) UpdateRecord(ctx context.Context, table string, key, 
 	if len(columns) == 0 {
 		return 0, apperr.Wrap(apperr.ErrNotFound, "no such table: "+table, nil)
 	}
-	changeNames, changeArgs, err := fieldValues(columns, changes)
+	changeNames, changeArgs, err := fieldValues(quoteIdentifier, columns, changes)
 	if err != nil {
 		return 0, err
 	}
@@ -292,7 +292,7 @@ func (c *sqliteConnection) UpdateRecord(ctx context.Context, table string, key, 
 		set[i] = name + " = ?"
 	}
 	args := append([]any{}, changeArgs...)
-	where, whereArgs, err := keyPredicate(columns, key)
+	where, whereArgs, err := keyPredicate(quoteIdentifier, columns, key)
 	if err != nil {
 		return 0, err
 	}
@@ -322,7 +322,7 @@ func (c *sqliteConnection) DeleteRecord(ctx context.Context, table string, key [
 	if len(columns) == 0 {
 		return 0, apperr.Wrap(apperr.ErrNotFound, "no such table: "+table, nil)
 	}
-	where, args, err := keyPredicate(columns, key)
+	where, args, err := keyPredicate(quoteIdentifier, columns, key)
 	if err != nil {
 		return 0, err
 	}
@@ -400,82 +400,4 @@ func (c *sqliteConnection) exec(ctx context.Context, query string, args ...any) 
 		return c.tx.ExecContext(ctx, query, args...)
 	}
 	return c.db.ExecContext(ctx, query, args...)
-}
-
-func quoteIdentifier(name string) string {
-	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
-}
-
-func hasColumn(columns []Column, name string) bool {
-	for _, column := range columns {
-		if column.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
-func sqliteFilterOp(op FilterOp) (string, bool) {
-	switch op {
-	case EQ:
-		return "=", true
-	case NE:
-		return "!=", true
-	case LT:
-		return "<", true
-	case LTE:
-		return "<=", true
-	case GT:
-		return ">", true
-	case GTE:
-		return ">=", true
-	case LIKE:
-		return "LIKE", true
-	default:
-		return "", false
-	}
-}
-
-func fieldValues(columns []Column, fields []Field) ([]string, []any, error) {
-	names := make([]string, 0, len(fields))
-	args := make([]any, 0, len(fields))
-	for _, field := range fields {
-		if !hasColumn(columns, field.Name) {
-			return nil, nil, apperr.Wrap(apperr.ErrInvalidRequest, "unknown column: "+field.Name, nil)
-		}
-		names = append(names, quoteIdentifier(field.Name))
-		args = append(args, field.Value)
-	}
-	return names, args, nil
-}
-
-func keyPredicate(columns []Column, key []Field) (string, []any, error) {
-	names, args, err := fieldValues(columns, key)
-	if err != nil {
-		return "", nil, err
-	}
-	if len(names) == 0 {
-		return "1 = 1", nil, nil
-	}
-	clauses := make([]string, len(names))
-	for i, name := range names {
-		clauses[i] = name + " = ?"
-	}
-	return strings.Join(clauses, " AND "), args, nil
-}
-
-func scanRecord(rows *sql.Rows, columns []Column) (Record, error) {
-	values := make([]any, len(columns))
-	dest := make([]any, len(columns))
-	for i := range values {
-		dest[i] = &values[i]
-	}
-	if err := rows.Scan(dest...); err != nil {
-		return Record{}, apperr.Wrap(apperr.ErrInternal, "scan inserted SQLite record", err)
-	}
-	fields := make([]Field, len(columns))
-	for i, column := range columns {
-		fields[i] = Field{Name: column.Name, Value: values[i]}
-	}
-	return Record{Fields: fields}, nil
 }

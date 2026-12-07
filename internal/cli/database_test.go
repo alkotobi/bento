@@ -189,11 +189,18 @@ func TestDatabaseEnginesCommand(t *testing.T) {
 
 	var result struct{ Engines []database.Engine }
 	decodeCLIResult(t, runCLIJSON(t, r, "database", "engines"), &result)
-	if len(result.Engines) != 1 || result.Engines[0].Name != "sqlite" {
-		t.Fatalf("engines = %#v", result.Engines)
+	byName := make(map[string]database.Engine, len(result.Engines))
+	for _, engine := range result.Engines {
+		byName[engine.Name] = engine
 	}
-	if !result.Engines[0].Capabilities.Transactions {
-		t.Fatalf("sqlite capabilities = %#v", result.Engines[0].Capabilities)
+	for _, name := range []string{"sqlite", "mysql"} {
+		engine, ok := byName[name]
+		if !ok {
+			t.Fatalf("engine %q missing from %#v", name, result.Engines)
+		}
+		if !engine.Capabilities.Transactions {
+			t.Fatalf("%s capabilities = %#v", name, engine.Capabilities)
+		}
 	}
 }
 
