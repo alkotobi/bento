@@ -15,6 +15,7 @@ func TestCodeKnown(t *testing.T) {
 		{ErrNotFound, "not_found"},
 		{ErrPermission, "permission_denied"},
 		{ErrReadOnly, "read_only"},
+		{ErrUnsavedChanges, "unsaved_changes"},
 		{ErrUnsupportedFormat, "unsupported_format_version"},
 		{ErrMigrationFailed, "migration_failed"},
 		{ErrMediaNotFound, "media_not_found"},
