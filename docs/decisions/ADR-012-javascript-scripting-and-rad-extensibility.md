@@ -1,7 +1,7 @@
 # ADR-012: JavaScript scripting and RAD extensibility
 
 ## Status
-Accepted
+Accepted (data/workflow slice implemented per ADR-014; UI scripting still deferred)
 
 ## Date
 2026-12-07

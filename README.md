@@ -99,7 +99,11 @@ Makefile                  The gate: make check
 - **Phase 2 MySQL slice** done: the MySQL provider (ADR-013) passes the shared
   conformance suite against a live server, proving the abstraction over a
   networked engine.
-- **Next:** JavaScript data/workflow automation before expanding the visual
+- **Phase 3.5 scripting slice** done: `script.run` and `bento script run` execute
+  user JavaScript that calls the shared services (ADR-012/ADR-014) and returns
+  `{value, logs}` with stable error codes; no filesystem, network, or timers are
+  exposed.
+- **Next:** expand scripting (storage, triggers, resource limits) and the visual
   designer (ADR-012); PostgreSQL is deferred to a later provider.
 
 ## Where to start

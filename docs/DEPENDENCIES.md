@@ -14,6 +14,12 @@ follows the driver README. Brings `filippo.io/edwards25519` v1.2.0 (BSD-3-Clause
 as an indirect dependency for `caching_sha2_password` authentication; it is not
 used directly by Bento.
 
+`github.com/dop251/goja` v0.0.0-20261127213540-516d13cfa287 — pure-Go JavaScript
+interpreter for the data/workflow scripting slice (ADR-014). License: MIT. It
+pulls `github.com/dlclark/regexp2/v2` v2.11.0 (MIT),
+`github.com/go-sourcemap/sourcemap` v2.1.3 (BSD-3-Clause), and
+`golang.org/x/text` v0.43.0 (BSD-3-Clause) as indirect dependencies.
+
 `github.com/GroupMerhab/nativeView/bindings/go` v0.0.0 (sibling workspace
 replace) — macOS desktop WebView host binding (ADR-005). The binding uses cgo
 and requires a built `libnativeview`; it is not imported by the host-independent

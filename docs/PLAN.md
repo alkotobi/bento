@@ -163,6 +163,11 @@ Users can browse, search, and edit database records without writing SQL for ordi
 
 ### Phase 3.5 — JavaScript Data and Workflow Automation
 
+Status: The first data/workflow slice is implemented. `script.run` (backend) and
+`bento script run` (CLI) execute JavaScript through the shared services with
+machine-readable `{value, logs}` results (ADR-014). Script storage, triggers,
+richer resource limits, external I/O, and the UI extension API remain deferred.
+
 Objective: Automate data and workflows with JavaScript through the shared GUI/CLI service API.
 
 Tasks:

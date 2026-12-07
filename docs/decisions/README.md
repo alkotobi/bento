@@ -28,6 +28,7 @@
   | ADR-011 | CLI/GUI capability parity and GUI control | Accepted |
   | ADR-012 | JavaScript scripting and RAD extensibility | Accepted |
   | ADR-013 | MySQL as the second database provider     | Accepted |
+  | ADR-014 | JavaScript scripting runtime and first slice | Accepted |
   
   ## Current confirmed decisions
   
