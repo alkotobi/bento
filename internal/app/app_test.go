@@ -7,6 +7,7 @@ import (
 
 	"bento/core/apperr"
 	"bento/core/protocol"
+	"bento/internal/database"
 	"bento/internal/logx"
 	"bento/internal/project"
 )
@@ -71,5 +72,71 @@ func TestCreateInvalidName(t *testing.T) {
 	}
 	if resp.Code != apperr.Code(apperr.ErrInvalidRequest) {
 		t.Fatalf("code = %q, want invalid_request", resp.Code)
+	}
+}
+
+func TestGUIAutomationInspectAndControl(t *testing.T) {
+	a := New(fixedClock(), logx.Nop{})
+	tr := a.Transport()
+	ctx := context.Background()
+
+	setName, err := tr.Call(ctx, protocol.NewRequest("ui-1", "ui.control",
+		map[string]any{"id": "project-name", "value": "Gamma"}))
+	if err != nil || !setName.OK {
+		t.Fatalf("set name: %v %+v", err, setName)
+	}
+	create, err := tr.Call(ctx, protocol.NewRequest("ui-2", "ui.control",
+		map[string]any{"id": "project-create"}))
+	if err != nil || !create.OK {
+		t.Fatalf("create: %v %+v", err, create)
+	}
+	snapshot, err := tr.Call(ctx, protocol.NewRequest("ui-3", "ui.inspect", nil))
+	if err != nil || !snapshot.OK {
+		t.Fatalf("inspect: %v %+v", err, snapshot)
+	}
+	state, ok := snapshot.Result.(UISnapshot)
+	if !ok {
+		t.Fatalf("snapshot type = %T", snapshot.Result)
+	}
+	values := state.State
+	if values["name"] != "" {
+		t.Fatalf("name after create = %#v, want empty", values["name"])
+	}
+	projects, ok := values["projects"].([]project.Project)
+	if !ok || len(projects) != 1 || projects[0].Name != "Gamma" {
+		t.Fatalf("projects = %#v", values["projects"])
+	}
+}
+
+func TestSQLiteDatabaseConnectSchemaAndClose(t *testing.T) {
+	a := New(fixedClock(), logx.Nop{})
+	tr := a.Transport()
+	ctx := context.Background()
+
+	connect, err := tr.Call(ctx, protocol.NewRequest("db-1", "database.connect",
+		map[string]any{"dsn": ":memory:", "mode": "managed"}))
+	if err != nil || !connect.OK {
+		t.Fatalf("database.connect failed: %v %+v", err, connect)
+	}
+
+	schema, err := tr.Call(ctx, protocol.NewRequest("db-2", "database.schema", nil))
+	if err != nil || !schema.OK {
+		t.Fatalf("database.schema failed: %v %+v", err, schema)
+	}
+	if got, ok := schema.Result.(database.Schema); !ok || len(got.Tables) != 0 {
+		t.Fatalf("database.schema result = %#v", schema.Result)
+	}
+
+	closeResp, err := tr.Call(ctx, protocol.NewRequest("db-3", "database.close", nil))
+	if err != nil || !closeResp.OK {
+		t.Fatalf("database.close failed: %v %+v", closeResp, err)
+	}
+
+	closed, err := tr.Call(ctx, protocol.NewRequest("db-4", "database.schema", nil))
+	if err != nil {
+		t.Fatalf("database.schema transport error: %v", err)
+	}
+	if closed.OK || closed.Code != apperr.Code(apperr.ErrInvalidRequest) {
+		t.Fatalf("closed database.schema = %+v", closed)
 	}
 }

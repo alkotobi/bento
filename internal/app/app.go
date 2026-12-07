@@ -7,9 +7,11 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"bento/core/apperr"
 	"bento/core/protocol"
+	"bento/internal/database"
 	"bento/internal/logx"
 	"bento/internal/project"
 	"bento/internal/transport"
@@ -22,7 +24,26 @@ type App struct {
 	// store is the project store the services operate on.
 	store project.Store
 	// d routes request methods to handlers.
-	d *transport.Dispatcher
+	d      *transport.Dispatcher
+	uiMu   sync.Mutex
+	uiName string
+	dbMu   sync.Mutex
+	db     database.Connection
+}
+
+// UIControl describes one stable semantic control exposed to CLI automation.
+type UIControl struct {
+	ID      string `json:"id"`
+	Type    string `json:"type"`
+	Label   string `json:"label"`
+	Enabled bool   `json:"enabled"`
+}
+
+// UISnapshot is the visible project-screen state and actionable controls.
+type UISnapshot struct {
+	Screen   string         `json:"screen"`
+	Controls []UIControl    `json:"controls"`
+	State    map[string]any `json:"state"`
 }
 
 // New builds an App with a fresh in-memory project store and registers the
@@ -52,6 +73,194 @@ func (a *App) register() {
 	_ = a.d.Register("system.ping", a.handlePing)
 	_ = a.d.Register("project.create", a.handleProjectCreate)
 	_ = a.d.Register("project.list", a.handleProjectList)
+	_ = a.d.Register("ui.inspect", a.handleUIInspect)
+	_ = a.d.Register("ui.control", a.handleUIControl)
+	_ = a.d.Register("database.connect", a.handleDatabaseConnect)
+	_ = a.d.Register("database.close", a.handleDatabaseClose)
+	_ = a.d.Register("database.schema", a.handleDatabaseSchema)
+	_ = a.d.Register("database.records.list", a.handleDatabaseRecordsList)
+	_ = a.d.Register("database.records.insert", a.handleDatabaseRecordInsert)
+	_ = a.d.Register("database.records.update", a.handleDatabaseRecordUpdate)
+	_ = a.d.Register("database.records.delete", a.handleDatabaseRecordDelete)
+}
+
+func (a *App) handleDatabaseConnect(ctx context.Context, req protocol.Request) (any, error) {
+	var params struct {
+		DSN         string `json:"dsn"`
+		Mode        string `json:"mode"`
+		AllowWrites bool   `json:"allowWrites"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	mode := database.Managed
+	switch params.Mode {
+	case "", "managed":
+		mode = database.Managed
+	case "external":
+		mode = database.External
+	default:
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "unknown database mode: "+params.Mode, nil)
+	}
+	connection, err := database.NewSQLiteProvider().Open(ctx, database.Config{
+		DSN: params.DSN, Mode: mode, AllowWrites: params.AllowWrites,
+	})
+	if err != nil {
+		return nil, err
+	}
+	a.dbMu.Lock()
+	old := a.db
+	a.db = connection
+	a.dbMu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+	return map[string]any{"engine": "sqlite", "dsn": params.DSN, "mode": params.Mode}, nil
+}
+
+func (a *App) handleDatabaseClose(_ context.Context, _ protocol.Request) (any, error) {
+	a.dbMu.Lock()
+	connection := a.db
+	a.db = nil
+	a.dbMu.Unlock()
+	if connection == nil {
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "no database connection", nil)
+	}
+	if err := connection.Close(); err != nil {
+		return nil, apperr.Wrap(apperr.ErrInternal, "close database connection", err)
+	}
+	return map[string]bool{"closed": true}, nil
+}
+
+func (a *App) getDatabase() (database.Connection, error) {
+	a.dbMu.Lock()
+	defer a.dbMu.Unlock()
+	if a.db == nil {
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "no database connection", nil)
+	}
+	return a.db, nil
+}
+
+func (a *App) handleDatabaseSchema(ctx context.Context, _ protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	return connection.Schema(ctx)
+}
+
+func (a *App) handleDatabaseRecordsList(ctx context.Context, req protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	var query database.QuerySpec
+	if err := decode(req.Params, &query); err != nil {
+		return nil, err
+	}
+	return connection.ListRecords(ctx, query)
+}
+
+func (a *App) handleDatabaseRecordInsert(ctx context.Context, req protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	var params struct {
+		Table  string           `json:"table"`
+		Fields []database.Field `json:"fields"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	return connection.InsertRecord(ctx, params.Table, params.Fields)
+}
+
+func (a *App) handleDatabaseRecordUpdate(ctx context.Context, req protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	var params struct {
+		Table   string           `json:"table"`
+		Key     []database.Field `json:"key"`
+		Changes []database.Field `json:"changes"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	return connection.UpdateRecord(ctx, params.Table, params.Key, params.Changes)
+}
+
+func (a *App) handleDatabaseRecordDelete(ctx context.Context, req protocol.Request) (any, error) {
+	connection, err := a.getDatabase()
+	if err != nil {
+		return nil, err
+	}
+	var params struct {
+		Table string           `json:"table"`
+		Key   []database.Field `json:"key"`
+	}
+	if err := decode(req.Params, &params); err != nil {
+		return nil, err
+	}
+	return connection.DeleteRecord(ctx, params.Table, params.Key)
+}
+
+// handleUIInspect returns the project screen, controls, and current state.
+func (a *App) handleUIInspect(ctx context.Context, _ protocol.Request) (any, error) {
+	projects, err := a.store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a.uiMu.Lock()
+	name := a.uiName
+	a.uiMu.Unlock()
+	return UISnapshot{
+		Screen: "project",
+		Controls: []UIControl{
+			{ID: "project-name", Type: "text", Label: "Project name", Enabled: true},
+			{ID: "project-create", Type: "submit", Label: "Create project", Enabled: true},
+			{ID: "project-list", Type: "list", Label: "Projects", Enabled: true},
+		},
+		State: map[string]any{"name": name, "projects": projects},
+	}, nil
+}
+
+// handleUIControl operates a stable project-screen control using typed values.
+func (a *App) handleUIControl(ctx context.Context, req protocol.Request) (any, error) {
+	var control struct {
+		ID    string `json:"id"`
+		Value any    `json:"value"`
+	}
+	if err := decode(req.Params, &control); err != nil {
+		return nil, err
+	}
+	switch control.ID {
+	case "project-name":
+		name, ok := control.Value.(string)
+		if !ok {
+			return nil, apperr.Wrap(apperr.ErrInvalidRequest, "project-name value must be a string", nil)
+		}
+		a.uiMu.Lock()
+		a.uiName = name
+		a.uiMu.Unlock()
+		return map[string]any{"id": control.ID, "value": name}, nil
+	case "project-create":
+		a.uiMu.Lock()
+		name := a.uiName
+		a.uiMu.Unlock()
+		created, err := a.store.Create(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		a.uiMu.Lock()
+		a.uiName = ""
+		a.uiMu.Unlock()
+		return created, nil
+	default:
+		return nil, apperr.Wrap(apperr.ErrInvalidRequest, "unknown UI control: "+control.ID, nil)
+	}
 }
 
 // handlePing answers a liveness check.
@@ -71,6 +280,9 @@ func (a *App) handleProjectCreate(ctx context.Context, req protocol.Request) (an
 	if err != nil {
 		return nil, err
 	}
+	a.uiMu.Lock()
+	a.uiName = ""
+	a.uiMu.Unlock()
 	return created, nil
 }
 
