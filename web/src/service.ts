@@ -127,6 +127,11 @@ export interface DatabaseConnectInfo {
   capabilities: DatabaseCapabilities
 }
 
+export interface ScriptResult {
+  value: unknown
+  logs: string[]
+}
+
 export class ProjectService {
   private sequence = 0
   private readonly transport: Transport
@@ -228,6 +233,14 @@ export class ProjectService {
       throw new Error(response.error ?? 'Unable to commit database transaction')
     }
     return response.result as DatabaseTxResult
+  }
+
+  async runScript(source: string): Promise<ScriptResult> {
+    const response = await this.call('script.run', { source })
+    if (!response.ok) {
+      throw new Error(response.error ?? 'Unable to run script')
+    }
+    return response.result as ScriptResult
   }
 
   private async call(method: string, params?: unknown): Promise<Response> {

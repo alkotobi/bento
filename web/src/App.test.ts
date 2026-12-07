@@ -329,6 +329,62 @@ describe('project shell', () => {
     expect((wrapper.find('[data-control="database-batch-commit"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('runs a script through the shared script.run service', async () => {
+    const calls: string[] = []
+    let receivedSource = ''
+    const transport: Transport = {
+      async call(req) {
+        calls.push(req.method)
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'script.run') {
+          receivedSource = (req.params as { source: string }).source
+          return { version: 1, id: req.id, ok: true, result: { value: { pong: true }, logs: ['hello'] } }
+        }
+        return { version: 1, id: req.id, ok: false, error: 'unexpected method' }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="script-source"]').setValue('bento.ping()')
+    await wrapper.find('[data-control="script-run-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(calls).toContain('script.run')
+    expect(receivedSource).toBe('bento.ping()')
+    expect(wrapper.find('[data-control="script-value"]').text()).toContain('pong')
+    expect(wrapper.find('[data-control="script-logs"]').text()).toContain('hello')
+  })
+
+  it('reports script failures with the service message', async () => {
+    const transport: Transport = {
+      async call(req) {
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'script.run') {
+          return { version: 1, id: req.id, ok: false, error: 'no database connection', code: 'invalid_request' }
+        }
+        return { version: 1, id: req.id, ok: false, error: 'unexpected method' }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="script-run-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-control="script-error"]').text()).toContain('no database connection')
+  })
+
   it('does not overwrite the project name while the input is focused', async () => {
     vi.useFakeTimers()
     let name = 'Old'

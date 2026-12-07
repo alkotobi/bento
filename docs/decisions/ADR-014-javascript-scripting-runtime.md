@@ -116,6 +116,8 @@ Field names inside results follow the existing service JSON shape (for example
 - `internal/script` — runtime, `bento` facade, result/log capture, error mapping.
 - `internal/app` — registers `script.run` and bridges it to the dispatcher.
 - `internal/cli` — adds `script run` with JSON output.
+- `web/src/components/ScriptPanel.vue` — GUI editor/runner over `script.run`, so
+  the GUI and CLI expose the same scripting capability (ADR-011).
 - `docs/DEPENDENCIES.md` — records goja and its transitive modules.
 
 ## Reconsideration conditions
