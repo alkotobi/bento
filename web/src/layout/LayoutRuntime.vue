@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { ProjectService, type LayoutRenderModel } from '../service'
 import LayoutRenderer from './LayoutRenderer.vue'
 import { ActionRunner } from './actions'
+import { toRelationOptions } from './relations'
 import { provideLayoutRuntime } from './runtime'
+import { validateFields, valuesEqual } from './validation'
 
 const props = withDefaults(
   defineProps<{
@@ -19,30 +21,64 @@ const props = withDefaults(
 
 const model = ref<LayoutRenderModel | null>(null)
 const values = reactive<Record<string, unknown>>({})
+const baseline = ref<Record<string, unknown>>({})
+const fieldErrors = reactive<Record<string, string>>({})
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
 const layoutId = ref(props.layoutId)
 const recordId = ref(props.recordId)
 const runner = new ActionRunner(props.service)
+const dirty = computed(() => !valuesEqual(values, baseline.value))
+
+/** Action types that persist record data and therefore require a valid form. */
+const writeActions = new Set(['record.create', 'record.update', 'form.save'])
+
+function clearErrors() {
+  for (const key of Object.keys(fieldErrors)) delete fieldErrors[key]
+}
+
+function clearValues() {
+  for (const key of Object.keys(values)) delete values[key]
+}
+
+function setData(data: Record<string, unknown>) {
+  clearValues()
+  Object.assign(values, data)
+  baseline.value = { ...data }
+  clearErrors()
+}
+
+function revert() {
+  clearValues()
+  Object.assign(values, baseline.value)
+  clearErrors()
+}
+
+function markSaved() {
+  baseline.value = { ...values }
+}
 
 provideLayoutRuntime({
   getValue: (field) => values[field],
   setValue: (field, value) => {
     values[field] = value
+    if (fieldErrors[field]) delete fieldErrors[field]
   },
   runAction: (actionId) => {
     void runAction(actionId)
   },
+  loadRelation: async (table, valueField, labelField) => {
+    const set = await props.service.listDatabaseRecords(table)
+    return toRelationOptions(set, valueField, labelField)
+  },
+  getError: (field) => fieldErrors[field] ?? '',
+  isDirty: () => dirty.value,
+  actionDisabled: (actionId) => model.value?.actions?.[actionId]?.type === 'form.save' && !dirty.value,
 })
 
 function message(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback
-}
-
-function resetValues(data: Record<string, unknown>) {
-  for (const key of Object.keys(values)) delete values[key]
-  Object.assign(values, data)
 }
 
 async function load() {
@@ -65,7 +101,7 @@ async function load() {
       data = found ?? {}
     }
     const resolved = await props.service.resolveLayout(saved.layout, Math.max(1, props.width), data)
-    resetValues(data)
+    setData(data)
     model.value = resolved
   } catch (cause) {
     model.value = null
@@ -80,6 +116,16 @@ async function runAction(actionId: string) {
   if (!action) {
     error.value = `Unknown action: ${actionId}`
     return
+  }
+  if (writeActions.has(action.type)) {
+    const issues = validateFields(model.value?.nodes ?? [], { ...values })
+    clearErrors()
+    Object.assign(fieldErrors, issues)
+    if (Object.keys(issues).length > 0) {
+      notice.value = ''
+      error.value = 'Please fix the highlighted fields.'
+      return
+    }
   }
   busy.value = true
   error.value = ''
@@ -96,6 +142,11 @@ async function runAction(actionId: string) {
       if (outcome.navigate.recordId !== undefined) {
         recordId.value = outcome.navigate.recordId
       }
+    } else if (outcome.cancel) {
+      revert()
+    } else if (outcome.saved) {
+      markSaved()
+      if (recordId.value.trim() && props.table) await load()
     } else {
       await load()
     }
@@ -130,6 +181,7 @@ watch(
     <p v-if="busy" class="hint" data-control="runtime-busy">Working…</p>
     <p v-if="error" class="error" role="alert" data-control="runtime-error">{{ error }}</p>
     <p v-if="notice" class="hint" data-control="runtime-notice">{{ notice }}</p>
+    <p v-if="dirty" class="hint" data-control="runtime-dirty">Unsaved changes</p>
     <div v-if="model" class="layout-stage" data-control="runtime-stage">
       <LayoutRenderer :model="model" />
     </div>

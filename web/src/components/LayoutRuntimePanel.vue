@@ -33,14 +33,6 @@ onMounted(refresh)
 
 <template>
   <section class="layout-runtime-panel" data-control="layout-runtime-panel">
-    <header>
-      <h2>Run</h2>
-      <p class="hint">
-        Open a saved layout as a screen. Record-detail layouts load the record by key and
-        forms submit through the shared services.
-      </p>
-    </header>
-
     <div class="runtime-toolbar">
       <label class="toolbar-field">
         Layout

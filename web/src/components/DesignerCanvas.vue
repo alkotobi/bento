@@ -47,6 +47,23 @@ function isSelected(component: LayoutComponent): boolean {
   return props.store.state.selectedId === component.id
 }
 
+function typeLabel(component: LayoutComponent): string {
+  return schemaFor(component.type)?.label ?? component.type
+}
+
+// isBlank reports whether a text-like component has no authored content yet, so
+// the canvas can show a clear placeholder instead of an invisible box.
+function isBlank(component: LayoutComponent): boolean {
+  const values = component.props ?? {}
+  if (component.type === 'heading' || component.type === 'text') {
+    return !String(values.text ?? '').trim()
+  }
+  if (component.type === 'date') {
+    return !String(values.value ?? '').trim() && !String(values.label ?? '').trim()
+  }
+  return false
+}
+
 function clientPoint(event: { clientX: number; clientY: number }) {
   const rect = canvasEl.value?.getBoundingClientRect()
   return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
@@ -137,6 +154,12 @@ onBeforeUnmount(() => {
         :style="nodeStyle(component.rect)"
         @pointerdown.stop="onNodePointerDown(component, $event)"
       >
+        <span class="designer-node-tag" :class="{ 'designer-node-tag--selected': isSelected(component) }">
+          {{ typeLabel(component) }}
+        </span>
+        <span v-if="isBlank(component)" class="designer-node-placeholder">
+          {{ typeLabel(component) }}
+        </span>
         <component :is="rendererFor(component.type)" :node="designNode(component, schemaFor(component.type))" />
         <span v-if="component.visible === false" class="designer-hidden-badge">hidden</span>
         <span v-if="component.binding" class="designer-bound-badge">bound</span>

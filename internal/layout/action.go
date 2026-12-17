@@ -19,6 +19,12 @@ const (
 	ActionRecordUpdate ActionType = "record.update"
 	// ActionRecordDelete deletes the current record.
 	ActionRecordDelete ActionType = "record.delete"
+	// ActionFormSave creates or updates the current record from the layout's
+	// field inputs, choosing insert when no record id is in context.
+	ActionFormSave ActionType = "form.save"
+	// ActionFormCancel discards unsaved field edits by reverting to the loaded
+	// baseline record.
+	ActionFormCancel ActionType = "form.cancel"
 	// ActionScriptRun runs an inline script through the scripting service.
 	ActionScriptRun ActionType = "script.run"
 	// ActionOpenURL opens an absolute http(s) URL in the host.
@@ -73,10 +79,12 @@ func (a Action) validate(path string) []Issue {
 		if strings.TrimSpace(a.Layout) == "" {
 			return []Issue{issue(path+".layout", "invalid_action", "navigate action requires a layout id")}
 		}
-	case ActionRecordCreate, ActionRecordUpdate, ActionRecordDelete:
+	case ActionRecordCreate, ActionRecordUpdate, ActionRecordDelete, ActionFormSave:
 		if strings.TrimSpace(a.Table) == "" {
 			return []Issue{issue(path+".table", "invalid_action", string(a.Type)+" action requires a table")}
 		}
+	case ActionFormCancel:
+		return nil
 	case ActionScriptRun:
 		if strings.TrimSpace(a.Script) == "" {
 			return []Issue{issue(path+".script", "invalid_action", "script.run action requires source")}

@@ -45,6 +45,21 @@ describe('DesignerCanvas', () => {
     expect(wrapper.find('[data-design-node="heading"]').exists()).toBe(true)
   })
 
+  it('labels every node and marks blank components with a placeholder', async () => {
+    const { store, wrapper } = setup()
+    const blank = store.addComponent('text', schemas[1], { x: 16, y: 16 })
+    const filled = store.addComponent('heading', schemas[0], { x: 16, y: 96 })
+    await nextTick()
+
+    const blankNode = wrapper.find(`[data-design-node="${blank.id}"]`)
+    expect(blankNode.find('.designer-node-tag').text()).toBe('Text')
+    expect(blankNode.find('.designer-node-placeholder').text()).toBe('Text')
+
+    const filledNode = wrapper.find(`[data-design-node="${filled.id}"]`)
+    expect(filledNode.find('.designer-node-tag').text()).toBe('Heading')
+    expect(filledNode.find('.designer-node-placeholder').exists()).toBe(false)
+  })
+
   it('selects a component on pointer down', async () => {
     const { store, wrapper } = setup()
     const component = store.addComponent('text', schemas[1], { x: 16, y: 16 })

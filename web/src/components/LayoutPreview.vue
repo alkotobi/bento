@@ -92,7 +92,6 @@ async function render() {
 
 <template>
   <section class="layout-preview" data-control="layout-preview">
-    <h2>Layout</h2>
     <p class="hint">
       Layouts are versioned JSON resolved by the shared engine, then rendered by a custom
       Vue renderer. Edit the JSON, bind record data, and preview it at a target width.

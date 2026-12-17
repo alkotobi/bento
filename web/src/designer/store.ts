@@ -34,7 +34,7 @@ export interface DesignerState {
 
 /** Returns an empty versioned layout with an optional name. */
 export function emptyLayout(name = 'Untitled layout'): Layout {
-  return { version: 2, name, components: [] }
+  return { version: 3, name, components: [] }
 }
 
 function clone<T>(value: T): T {

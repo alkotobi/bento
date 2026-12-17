@@ -4,6 +4,43 @@ import App from './App.vue'
 import type { Transport } from './service'
 
 describe('project shell', () => {
+  it('shows one workspace at a time and switches through the side toolbar', async () => {
+    const transport: Transport = {
+      async call(req) {
+        if (req.method === 'project.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        if (req.method === 'ui.inspect') {
+          return { version: 1, id: req.id, ok: true, result: { screen: 'project', controls: [], state: { name: '', projects: [] } } }
+        }
+        if (req.method === 'layout.components') {
+          return { version: 1, id: req.id, ok: true, result: { version: 1, components: [] } }
+        }
+        if (req.method === 'layout.list') {
+          return { version: 1, id: req.id, ok: true, result: [] }
+        }
+        return { version: 1, id: req.id, ok: true, result: {} }
+      },
+    }
+
+    const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-control^="nav-"]')).toHaveLength(6)
+    expect(wrapper.find('[data-control="project-screen"]').exists()).toBe(true)
+    expect(wrapper.find('[data-control="layout-designer"]').exists()).toBe(false)
+
+    await wrapper.find('[data-control="nav-designer"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-control="layout-designer"]').exists()).toBe(true)
+    expect(wrapper.find('[data-control="project-screen"]').exists()).toBe(false)
+
+    await wrapper.find('[data-control="nav-projects"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-control="project-screen"]').exists()).toBe(true)
+    expect(wrapper.find('[data-control="layout-designer"]').exists()).toBe(false)
+  })
+
   it('lists and creates projects through the typed transport', async () => {
     const calls: string[] = []
     const transport: Transport = {
@@ -86,6 +123,8 @@ describe('project shell', () => {
 
     const wrapper = mount(App, { props: { transport } })
     await flushPromises()
+    await wrapper.find('[data-control="nav-database"]').trigger('click')
+    await flushPromises()
     await wrapper.find('[data-control="database-dsn"]').setValue(':memory:')
     await wrapper.find('[data-control="database-connect"]').trigger('submit')
     await flushPromises()
@@ -151,6 +190,8 @@ describe('project shell', () => {
     }
 
     const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="nav-database"]').trigger('click')
     await flushPromises()
     await wrapper.find('[data-control="database-connect"]').trigger('submit')
     await flushPromises()
@@ -255,6 +296,8 @@ describe('project shell', () => {
 
     const wrapper = mount(App, { props: { transport } })
     await flushPromises()
+    await wrapper.find('[data-control="nav-database"]').trigger('click')
+    await flushPromises()
     await wrapper.find('[data-control="database-engine"]').setValue('fake')
     await wrapper.find('[data-control="database-connect"]').trigger('submit')
     await flushPromises()
@@ -316,6 +359,8 @@ describe('project shell', () => {
 
     const wrapper = mount(App, { props: { transport } })
     await flushPromises()
+    await wrapper.find('[data-control="nav-database"]').trigger('click')
+    await flushPromises()
     expect(wrapper.findAll('#database-engine-options option')).toHaveLength(2)
 
     await wrapper.find('[data-control="database-engine"]').setValue('fake')
@@ -351,6 +396,8 @@ describe('project shell', () => {
 
     const wrapper = mount(App, { props: { transport } })
     await flushPromises()
+    await wrapper.find('[data-control="nav-script"]').trigger('click')
+    await flushPromises()
     await wrapper.find('[data-control="script-source"]').setValue('bento.ping()')
     await wrapper.find('[data-control="script-run-form"]').trigger('submit')
     await flushPromises()
@@ -378,6 +425,8 @@ describe('project shell', () => {
     }
 
     const wrapper = mount(App, { props: { transport } })
+    await flushPromises()
+    await wrapper.find('[data-control="nav-script"]').trigger('click')
     await flushPromises()
     await wrapper.find('[data-control="script-run-form"]').trigger('submit')
     await flushPromises()
@@ -527,6 +576,8 @@ describe('project shell', () => {
     const wrapper = mount(App, { props: { transport } })
     await flushPromises()
 
+    await wrapper.find('[data-control="nav-database"]').trigger('click')
+    await flushPromises()
     await wrapper.find('[data-control="connection-name"]').setValue('local')
     await wrapper.find('[data-control="connection-dsn-ref"]').setValue('local-ref')
     await wrapper.find('[data-control="connection-save"]').trigger('submit')

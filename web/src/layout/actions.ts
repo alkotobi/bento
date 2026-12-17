@@ -16,10 +16,14 @@ export interface ActionContext {
   fields: Record<string, unknown>
 }
 
-/** The result of running an action: a status line and/or a navigation request. */
+/** The result of running an action: a status line and/or a runtime request. */
 export interface ActionOutcome {
   notice: string
   navigate?: { layoutId: string; recordId?: string }
+  /** The action persisted the form, so the runtime may mark the values clean. */
+  saved?: boolean
+  /** The action discarded edits, so the runtime should revert to its baseline. */
+  cancel?: boolean
 }
 
 /** Converts collected field values into ordered record fields, skipping unset ones. */
@@ -49,21 +53,16 @@ export class ActionRunner {
           notice: `Opened ${action.layout}`,
           navigate: { layoutId: action.layout, recordId: context.recordId },
         }
-      case 'record.create': {
-        if (!action.table) throw new Error('record.create action has no table')
-        const fields = toDatabaseFields(context.fields)
-        if (fields.length === 0) throw new Error('record.create needs at least one field value')
-        await this.service.insertDatabaseRecord(action.table, fields)
-        return { notice: 'Record created' }
-      }
-      case 'record.update': {
-        if (!action.table) throw new Error('record.update action has no table')
-        const key = this.key(action, context)
-        const changes = toDatabaseFields(context.fields).filter((field) => field.Name !== key[0].Name)
-        if (changes.length === 0) throw new Error('record.update needs at least one field value')
-        const affected = await this.service.updateDatabaseRecord(action.table, key, changes)
-        return { notice: `Updated ${affected} record${affected === 1 ? '' : 's'}` }
-      }
+      case 'record.create':
+        return this.create('record.create', action.table, context)
+      case 'record.update':
+        return this.update('record.update', action, context)
+      case 'form.save':
+        return context.recordId
+          ? this.update('form.save', action, context, true)
+          : this.create('form.save', action.table, context, true)
+      case 'form.cancel':
+        return { notice: 'Changes discarded', cancel: true }
       case 'record.delete': {
         if (!action.table) throw new Error('record.delete action has no table')
         const affected = await this.service.deleteDatabaseRecord(action.table, this.key(action, context))
@@ -81,6 +80,33 @@ export class ActionRunner {
       default:
         throw new Error(`Unsupported action type: ${String((action as LayoutAction).type)}`)
     }
+  }
+
+  private async create(
+    actionType: string,
+    table: string | undefined,
+    context: ActionContext,
+    saved = false,
+  ): Promise<ActionOutcome> {
+    if (!table) throw new Error(`${actionType} action has no table`)
+    const fields = toDatabaseFields(context.fields)
+    if (fields.length === 0) throw new Error(`${actionType} needs at least one field value`)
+    await this.service.insertDatabaseRecord(table, fields)
+    return { notice: 'Record created', saved }
+  }
+
+  private async update(
+    actionType: string,
+    action: LayoutAction,
+    context: ActionContext,
+    saved = false,
+  ): Promise<ActionOutcome> {
+    if (!action.table) throw new Error(`${actionType} action has no table`)
+    const key = this.key(action, context)
+    const changes = toDatabaseFields(context.fields).filter((field) => field.Name !== key[0].Name)
+    if (changes.length === 0) throw new Error(`${actionType} needs at least one field value`)
+    const affected = await this.service.updateDatabaseRecord(action.table, key, changes)
+    return { notice: `Updated ${affected} record${affected === 1 ? '' : 's'}`, saved }
   }
 
   private key(action: LayoutAction, context: ActionContext): DatabaseField[] {

@@ -316,8 +316,6 @@ function discardBatch() {
 
 <template>
   <section class="database-browser" data-control="database-browser">
-    <h2>Database</h2>
-
     <div v-if="connections.length > 0" class="saved-connections" data-control="saved-connections">
       <h3>Saved connections</h3>
       <ul>

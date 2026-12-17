@@ -11,9 +11,11 @@
 package layout
 
 // CurrentVersion is the layout JSON schema version this engine writes. Version 2
-// adds layout actions, component action references, and the field component; the
-// engine still accepts version 1 documents and upgrades them on save.
-const CurrentVersion = 2
+// adds layout actions, component action references, and the field component.
+// Version 3 adds field validation rules, relationship-field configuration, and
+// the form.save/form.cancel actions. The engine still accepts older documents
+// and upgrades them on save.
+const CurrentVersion = 3
 
 // minVersion is the oldest layout schema version the engine accepts. A layout
 // outside [minVersion, CurrentVersion] is rejected by [Validate] with an

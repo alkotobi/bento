@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -58,6 +59,7 @@ func Validate(l Layout, r *Registry) []Issue {
 		issues = append(issues, validateRect(base+".rect", component.Rect)...)
 		issues = append(issues, validateProps(base, schema, component.Props)...)
 		issues = append(issues, validateFieldProps(base, schema, component.Props)...)
+		issues = append(issues, validateFieldRules(base, schema, component.Props)...)
 		issues = append(issues, validateBinding(base+".binding", schema, component.Binding)...)
 		issues = append(issues, validateActionRef(base, component, l.Actions)...)
 		issues = append(issues, validateResponsive(base, component.Responsive, breakpointNames)...)
@@ -206,6 +208,72 @@ func validateFieldProps(base string, schema ComponentSchema, props map[string]an
 		return []Issue{issue(base+".props.field", "missing_property", "field component requires a record field name")}
 	}
 	return nil
+}
+
+// validateFieldRules checks the cross-property constraints of a field component's
+// validation rules and relationship configuration. Single-property types and
+// bounds are already checked by [validateProps]; this checks the combinations:
+// length and value ranges, a compilable pattern, and a complete relation lookup.
+func validateFieldRules(base string, schema ComponentSchema, props map[string]any) []Issue {
+	if schema.Type != "field" {
+		return nil
+	}
+	var issues []Issue
+	minLength, hasMinLength := intProp(props, "minLength")
+	maxLength, hasMaxLength := intProp(props, "maxLength")
+	if hasMinLength && minLength < 0 {
+		issues = append(issues, issue(base+".props.minLength", "invalid_field_rule", "minLength must be non-negative"))
+	}
+	if hasMaxLength && maxLength < 0 {
+		issues = append(issues, issue(base+".props.maxLength", "invalid_field_rule", "maxLength must be non-negative"))
+	}
+	if hasMinLength && hasMaxLength && maxLength > 0 && minLength > maxLength {
+		issues = append(issues, issue(base+".props", "invalid_field_rule", "minLength must not exceed maxLength"))
+	}
+
+	min, hasMin := numberProp(props, "min")
+	max, hasMax := numberProp(props, "max")
+	if hasMin && hasMax && min > max {
+		issues = append(issues, issue(base+".props", "invalid_field_rule", "min must not exceed max"))
+	}
+
+	if pattern, ok := props["pattern"].(string); ok && strings.TrimSpace(pattern) != "" {
+		if _, err := regexp.Compile(pattern); err != nil {
+			issues = append(issues, issue(base+".props.pattern", "invalid_field_rule",
+				"pattern is not a valid regular expression: "+err.Error()))
+		}
+	}
+
+	if input, _ := props["inputType"].(string); input == "relation" {
+		if table, _ := props["relationTable"].(string); strings.TrimSpace(table) == "" {
+			issues = append(issues, issue(base+".props.relationTable", "invalid_field_rule",
+				"relation fields require a relationTable"))
+		}
+		if label, _ := props["relationLabel"].(string); strings.TrimSpace(label) == "" {
+			issues = append(issues, issue(base+".props.relationLabel", "invalid_field_rule",
+				"relation fields require a relationLabel"))
+		}
+	}
+	return issues
+}
+
+// intProp reads an optional integer property, reporting whether it was present.
+func intProp(props map[string]any, key string) (int, bool) {
+	value, ok := props[key]
+	if !ok || value == nil {
+		return 0, false
+	}
+	number, ok := toFloat(value)
+	return int(number), ok
+}
+
+// numberProp reads an optional numeric property, reporting whether it was present.
+func numberProp(props map[string]any, key string) (float64, bool) {
+	value, ok := props[key]
+	if !ok || value == nil {
+		return 0, false
+	}
+	return toFloat(value)
 }
 
 // validateActionRef checks that an action reference names a known action and is

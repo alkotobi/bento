@@ -33,10 +33,8 @@ async function run() {
 
 <template>
   <section class="script-panel" data-control="script-panel">
-    <h2>Script</h2>
     <p class="hint">
-      JavaScript runs through the same application services as the GUI and CLI.
-      Use <code>bento.*</code> to call them; there is no filesystem or network access.
+      Use <code>bento.*</code> to call services; there is no filesystem or network access.
     </p>
     <form data-control="script-run-form" @submit.prevent="run">
       <label for="script-source">Source</label>

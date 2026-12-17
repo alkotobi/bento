@@ -44,6 +44,37 @@ describe('ActionRunner', () => {
     expect(outcome.navigate).toEqual({ layoutId: 'person-edit', recordId: '7' })
   })
 
+  it('form.save inserts when there is no record id and marks the form saved', async () => {
+    const { service, inserted } = fakeService()
+    const runner = new ActionRunner(service)
+    const outcome = await runner.run(
+      { type: 'form.save', table: 'people' },
+      { fields: { name: 'Ada' } },
+    )
+    expect(inserted).toEqual([{ table: 'people', fields: [{ Name: 'name', Value: 'Ada' }] }])
+    expect(outcome).toMatchObject({ notice: 'Record created', saved: true })
+  })
+
+  it('form.save updates the current record when a record id is present', async () => {
+    const { service, updated } = fakeService()
+    const runner = new ActionRunner(service)
+    const outcome = await runner.run(
+      { type: 'form.save', table: 'people' },
+      { recordId: '7', fields: { id: 7, name: 'Ada' } },
+    )
+    expect(updated).toEqual([
+      { table: 'people', key: [{ Name: 'id', Value: '7' }], changes: [{ Name: 'name', Value: 'Ada' }] },
+    ])
+    expect(outcome).toMatchObject({ notice: 'Updated 2 records', saved: true })
+  })
+
+  it('form.cancel asks the runtime to revert to its baseline', async () => {
+    const { service } = fakeService()
+    const runner = new ActionRunner(service)
+    const outcome = await runner.run({ type: 'form.cancel' }, { fields: {} })
+    expect(outcome).toMatchObject({ notice: 'Changes discarded', cancel: true })
+  })
+
   it('creates records from collected field values', async () => {
     const { service, inserted } = fakeService()
     const runner = new ActionRunner(service)

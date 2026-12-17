@@ -184,6 +184,8 @@ export type LayoutActionType =
   | 'record.create'
   | 'record.update'
   | 'record.delete'
+  | 'form.save'
+  | 'form.cancel'
   | 'script.run'
   | 'openUrl'
 

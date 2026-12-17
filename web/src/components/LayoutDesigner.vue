@@ -210,16 +210,6 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="layout-designer" data-control="layout-designer">
-    <header class="designer-header">
-      <div>
-        <h2>Designer</h2>
-        <p class="hint">
-          Drag components onto the canvas, snap them to the grid, and edit their properties.
-          Saving validates through the shared layout engine.
-        </p>
-      </div>
-    </header>
-
     <div class="designer-toolbar">
       <label class="toolbar-field">
         Name

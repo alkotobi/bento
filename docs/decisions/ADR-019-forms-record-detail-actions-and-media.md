@@ -65,12 +65,14 @@ build the record key from the current context. Field components declare the
 record `field` they edit, so a form's values are collected from the rendered
 fields, not from position-specific wiring.
 
-### 3. Layout schema bumps to version 2, and version 1 still loads
+### 3. The layout schema is versioned; older documents still load
 
-`CurrentVersion` becomes 2. `Validate` accepts version 1 and version 2; saving
-normalizes a version 1 document to version 2, so the durable store only gains
-new documents. New fields (`actions`, `actionId`, the `field` component) are
-additive, and the render model echoes the source version.
+Version 2 added `actions`, `actionId`, and the `field` component. Version 3 adds
+field validation rules, relationship-field configuration, and the
+`form.save`/`form.cancel` actions. `CurrentVersion` is 3; `Validate` accepts
+versions 1 through 3, and saving normalizes older documents to version 3, so the
+durable store only gains new documents. All added fields are additive, and the
+render model echoes the source version.
 
 ### 4. Record detail is context, not a special component
 
@@ -96,6 +98,31 @@ the action from the render model and calls the existing typed services
 action engine and no new business rules. A CLI action command is deferred until a
 scripted runtime surface is needed.
 
+### 7. Validation rules are declarative field props enforced by the runtime
+
+A field may declare `required`, `minLength`, `maxLength`, `min`, `max`, and
+`pattern` props. The Go validator checks the rule configuration at authoring
+time (ranges agree, the pattern compiles). The Vue form runtime validates the
+collected visible field values before any record-writing action and shows a
+per-field error, so the renderer stays a renderer and no business rule moves into
+the engine.
+
+### 8. Relationship fields are single-key lookups
+
+A field may set `inputType` to `relation` with `relationTable`, `relationValue`
+(default `id`), and `relationLabel` props. The runtime loads candidate rows
+through `database.records.list`, renders them as a select, and stores the related
+key in the record field. Composite keys and many-to-many joins are out of scope
+for this slice.
+
+### 9. Forms track a baseline; save and cancel are explicit
+
+The runtime keeps the loaded record as a baseline and derives a dirty flag from
+the edited values. `form.save` inserts when there is no record id and updates the
+current record otherwise; `form.cancel` reverts to the baseline. A `form.save`
+button is disabled while the form is clean. `record.create`/`record.update`
+remain available for explicit insert/update buttons.
+
 ## Consequences
 
 ### Positive
@@ -103,8 +130,11 @@ scripted runtime surface is needed.
 - Layouts stay declarative, versioned, and free of handlers or generated HTML.
 - Actions are validated once and reusable; presentation and behaviour stay apart.
 - Forms and detail screens reuse the existing resolver, bindings, and services.
-- Version 1 documents keep loading; only saves move to version 2.
+- Older documents keep loading; only saves move to the current version.
 - Media works without guessing NativeView capabilities.
+- Validation rules keep the renderer declarative and are checked once at authoring.
+- Relationship lookups reuse the record services instead of a new relation engine.
+- Explicit save/cancel gives forms predictable editing without extra backend calls.
 
 ### Negative / limitations
 
@@ -113,6 +143,10 @@ scripted runtime surface is needed.
 - `openUrl` is limited to absolute `http`/`https` URLs and opens in the host.
 - `script.run` actions are inline source in this slice; stored scripts are later.
 - The `/assets/{id}` endpoint has no authentication beyond loopback binding.
+- Validation is client-side only; services still accept any value the database
+  accepts. Server-side rule enforcement remains a later concern.
+- Relationship fields support one related table and one key column; composite
+  and many-to-many relations are not modeled.
 
 ### Risks
 
@@ -124,12 +158,14 @@ scripted runtime surface is needed.
 
 - `internal/layout/action.go` (new) — action model, types, validation.
 - `internal/layout/layout.go`, `component.go`, `validate.go`, `render.go`,
-  `store.go` — version 2, `actions`/`actionId`, the `field` schema, upgrades.
+  `store.go` — versioned schema, `actions`/`actionId`, the `field` schema and its
+  validation/relationship props, upgrades.
 - `internal/project/layout_store.go` — upgrade-before-validate on save.
 - `internal/app/media.go` (new), `internal/transport/http.go`,
   `cmd/bento-server/main.go` — `GET /assets/{id}`.
 - `web/src/service.ts`, `web/src/layout/*`, `web/src/designer/*` — asset URLs,
-  field node, action events, the runtime, and designer support.
+  field node, action events, the runtime, validation and relation helpers, and
+  designer support.
 - Tests under `internal/layout`, `internal/app`, `internal/transport`, and
   `web/src`.
 
@@ -138,4 +174,5 @@ scripted runtime surface is needed.
 - NativeView confirms a stable custom-scheme API for media.
 - A router or multi-screen navigation model is required.
 - Actions need server-side audit, automation, or CLI parity.
-- Record keys become composite or relations are introduced.
+- Record keys become composite, or relations need many-to-many or joined display.
+- Validation rules must be enforced by the backend rather than the form runtime.

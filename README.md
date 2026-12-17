@@ -163,15 +163,17 @@ Makefile                  The gate: make check
   Projects persist non-secret connection configs
   (`project.connections.save|list|delete|connect`); only `dsnRef` is stored and
   the DSN is resolved from the OS keyring at connect time.
-- **Phase 6 forms slice** done (ADR-019): layout schema v2 adds a layout-root
-  action registry, a `field` input component, and `actionId` references on
-  buttons. The Vue runtime loads a saved layout plus an optional record key,
-  feeds record data into bindings, and runs `navigate`, record create/update/
-  delete, script, and open-URL actions through the shared typed services. Media
-  uses `asset://` aliases served by the HTTP `GET /assets/{id}` endpoint.
-- **Next:** validation rules, relationship fields, and dedicated save/cancel
-  semantics on top of the forms slice. Expand scripting with persistence,
-  triggers, and resource limits; PostgreSQL is deferred to a later provider.
+- **Phase 6 forms** done (ADR-019): layout schema v3 adds a layout-root action
+  registry, a `field` input component, `actionId` references on buttons,
+  declarative validation rules, and single-key relationship lookups. The Vue
+  runtime loads a saved layout plus an optional record key, feeds record data
+  into bindings, validates editable fields, tracks a dirty baseline, and runs
+  `navigate`, `form.save`/`form.cancel`, record create/update/delete, script, and
+  open-URL actions through the shared typed services. Media uses `asset://`
+  aliases served by the HTTP `GET /assets/{id}` endpoint.
+- **Next:** composite keys, many-to-many relations, and server-side validation.
+  Expand scripting with persistence, triggers, and resource limits; PostgreSQL
+  is deferred to a later provider.
 
 ## Where to start
 

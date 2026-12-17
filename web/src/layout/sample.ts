@@ -2,7 +2,7 @@ import type { Layout } from '../service'
 
 /** A sample layout exercising every built-in component, a field binding, and a mobile override. */
 export const sampleLayout: Layout = {
-  version: 2,
+  version: 3,
   name: 'Person card',
   actions: {
     edit: { type: 'navigate', layout: 'person-edit' },
@@ -70,7 +70,14 @@ export const sampleLayout: Layout = {
       id: 'email',
       type: 'field',
       rect: { x: 24, y: 260, w: 240, h: 32 },
-      props: { field: 'email', label: 'Email', inputType: 'text', placeholder: 'name@example.com' },
+      props: {
+        field: 'email',
+        label: 'Email',
+        inputType: 'text',
+        placeholder: 'name@example.com',
+        required: true,
+        pattern: '^[^@\\s]+@[^@\\s]+$',
+      },
       responsive: { mobile: { rect: { x: 16, y: 248, w: 240, h: 32 } } },
     },
   ],
